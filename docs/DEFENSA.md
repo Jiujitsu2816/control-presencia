@@ -176,7 +176,7 @@ Dónde: `domain/schedule/` (una clase por tipo), `infrastructure/json/ScheduleDo
 | Iterator / Streams | Cálculos declarativos con `stream().filter().map()` | `AttendanceEvaluator`, servicios |
 | Observer | Los módulos web reaccionan a eventos (`addEventListener`) | `web/modulos` |
 | Singleton | **No se usa a propósito**: cada objeto se crea una vez en `Backend` y se inyecta (la guía avisa de que el Singleton aumenta el acoplamiento) | `Backend` |
-| Composición sobre herencia | Los servicios *tienen* repositorios; solo heredan las dos excepciones (`DomainException`, `PersistenceException`) de `RuntimeException` | servicios |
+| Composición sobre herencia | Los servicios *tienen* repositorios; la única herencia es `DomainException extends RuntimeException` | servicios |
 | Clases internas / anónimas | `Evaluation` (interna de objeto), `record` anidados (`Planned`, comandos), clases anónimas en `InMemoryAdapters` | evaluador, pruebas |
 | `static` | Utilidades sin estado: `Require`, `AccessControl` | dominio, aplicación |
 | Mecanismos modernos | `record`, `sealed`, `switch` con *pattern matching*, `Optional` | todo el dominio |
@@ -188,6 +188,26 @@ Dónde: `domain/schedule/` (una clase por tipo), `infrastructure/json/ScheduleDo
 - **Sin justificación de incidencias:** no lo pide el enunciado; la idea propia son los perfiles y los
   centros de trabajo.
 - **Sin lanzador "todo en uno" ni JavaFX:** dos procesos (backend y web), como pide el enunciado.
+- **El origen del fichaje no se elige:** lo decide el servidor según quién ficha (empleado `WEB`,
+  responsable `ADMIN`). Se sigue guardando porque el enunciado lo exige (requisito 9).
+- **De 117 a 89 ficheros Java** en el backend sin tocar puertos, casos de uso ni tipos de horario:
+  - Los DTO del contrato HTTP van en un solo fichero (`ApiDto`): son solo la forma del JSON, sin comportamiento.
+  - Los helpers sin entidad propia se integran donde se usan (`Jdbc` → `Database`, Jackson → `Backend`,
+    `PasswordPolicy` → `UserAccount`, el contexto de consultas → `AttendanceQueryService`).
+  - Las sesiones (`Session`) son un `record` anidado en su puerto.
+
+## Revisión SOLID (qué se comprobó y qué se corrigió)
+
+| Principio | Cómo se cumple | Corrección hecha en la revisión |
+|---|---|---|
+| **SRP** | Un servicio por motivo de cambio (fichar, consultar, horarios, personas, centros, cuentas, sesión) | La auditoría estaba dentro de las consultas de asistencia: ahora tiene su propia interfaz |
+| **OCP** | Nuevo tipo de horario = nueva clase de `Schedule`; el evaluador no cambia | — |
+| **LSP** | Las cuatro implementaciones de `Schedule` y los adaptadores en memoria sustituyen a los reales sin romper nada (lo prueban los tests) | — |
+| **ISP** | Puertos pequeños: un repositorio por entidad y una interfaz por grupo de casos de uso | `AuditQueryUseCase` separada de `AttendanceQueryUseCase`; el servicio de consultas implementa las dos |
+| **DIP** | Los casos de uso dependen de puertos; solo `Backend` crea implementaciones concretas | — |
+
+Qué **no** se ha hecho a propósito para reducir clases: fusionar casos de uso o repositorios (rompería
+SRP e ISP) o eliminar los tipos de horario (rompería OCP y los requisitos).
 
 ## Preguntas probables y respuesta corta
 

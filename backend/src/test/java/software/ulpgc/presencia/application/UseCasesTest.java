@@ -3,6 +3,7 @@ package software.ulpgc.presencia.application;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import software.ulpgc.presencia.application.port.in.AttendanceQueryUseCase;
+import software.ulpgc.presencia.application.port.in.AuditQueryUseCase;
 import software.ulpgc.presencia.application.port.in.PersonAdministrationUseCase.RegisterPersonCommand;
 import software.ulpgc.presencia.application.port.in.PersonAdministrationUseCase;
 import software.ulpgc.presencia.application.port.in.RegisterClockEventUseCase.RegisterClockEventCommand;
@@ -16,7 +17,6 @@ import software.ulpgc.presencia.application.service.ScheduleAdministrationServic
 import software.ulpgc.presencia.domain.Fixtures;
 import software.ulpgc.presencia.domain.assignment.TargetType;
 import software.ulpgc.presencia.domain.attendance.DayStatus;
-import software.ulpgc.presencia.domain.attendance.Incident;
 import software.ulpgc.presencia.domain.attendance.IncidentType;
 import software.ulpgc.presencia.domain.attendance.PresenceStatus;
 import software.ulpgc.presencia.domain.calendar.Holiday;
@@ -44,6 +44,7 @@ class UseCasesTest {
     private ScheduleAdministrationUseCase schedules;
     private RegisterClockEventUseCase clocking;
     private AttendanceQueryUseCase queries;
+    private AuditQueryUseCase auditLog;
     private Schedule office;
 
     @BeforeEach
@@ -61,8 +62,10 @@ class UseCasesTest {
         schedules = new ScheduleAdministrationService(scheduleRepo, assignmentRepo, personRepo, holidayRepo,
                 adapters.workplaceRepository(), audit, tx);
         clocking = new RegisterClockEventService(personRepo, eventRepo, assignmentRepo, audit, tx, clock, ZONE);
-        queries = new AttendanceQueryService(personRepo, scheduleRepo, assignmentRepo, holidayRepo, eventRepo,
+        AttendanceQueryService queryService = new AttendanceQueryService(personRepo, scheduleRepo, assignmentRepo, holidayRepo, eventRepo,
                 adapters.workplaceRepository(), audit, clock, ZONE);
+        queries = queryService;
+        auditLog = queryService;
 
         people.register(new RegisterPersonCommand("EMP-1", "Persona Uno", "oficina", "test"));
         people.register(new RegisterPersonCommand("EMP-2", "Persona Dos", "oficina", "test"));
@@ -160,8 +163,8 @@ class UseCasesTest {
         assignTeam(MONDAY, null);
         clockAt("EMP-1", ClockEventType.ENTRY, at(MONDAY, 8, 0));
         assertEquals(List.of("CLOCK_ENTRY", "SCHEDULE_ASSIGNED", "SCHEDULE_CREATED", "PERSON_CREATED"),
-                queries.audit(4).stream().map(e -> e.action()).toList());
-        assertEquals("kiosko", queries.audit(1).getFirst().actor());
+                auditLog.recentChanges(4).stream().map(e -> e.action()).toList());
+        assertEquals("kiosko", auditLog.recentChanges(1).getFirst().actor());
     }
 
     @Test

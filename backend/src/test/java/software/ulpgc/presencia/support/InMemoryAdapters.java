@@ -5,7 +5,7 @@ import software.ulpgc.presencia.application.port.out.PasswordHasher;
 import software.ulpgc.presencia.application.port.out.SessionRepository;
 import software.ulpgc.presencia.application.port.out.UserAccountRepository;
 import software.ulpgc.presencia.application.port.out.WorkplaceRepository;
-import software.ulpgc.presencia.application.security.Session;
+import software.ulpgc.presencia.application.port.out.SessionRepository.Session;
 import software.ulpgc.presencia.domain.account.Role;
 import software.ulpgc.presencia.domain.account.UserAccount;
 import software.ulpgc.presencia.domain.workplace.Workplace;

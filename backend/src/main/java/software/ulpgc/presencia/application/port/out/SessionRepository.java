@@ -1,11 +1,13 @@
 package software.ulpgc.presencia.application.port.out;
 
-import software.ulpgc.presencia.application.security.Session;
-
+import java.time.Instant;
 import java.util.Optional;
 
 /** Sesiones abiertas (tokens de acceso). */
 public interface SessionRepository {
+    /** Sesion iniciada: token opaco aleatorio, usuario y caducidad. */
+    record Session(String token, String username, Instant expiresAt) { }
+
     void save(Session session);
 
     Optional<Session> find(String token);

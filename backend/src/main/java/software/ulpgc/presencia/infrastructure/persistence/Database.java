@@ -5,6 +5,13 @@ import software.ulpgc.presencia.application.port.out.Transactions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.sql.Date;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -39,7 +46,7 @@ public final class Database implements Transactions {
             if (in == null) throw new IllegalStateException("No se encuentra db/schema.sql");
             script = new String(in.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
-            throw new PersistenceException("No se pudo leer el esquema", e);
+            throw new IllegalStateException("No se pudo leer el esquema", e);
         }
         inTransaction(() -> run(connection -> {
             try (Statement statement = connection.createStatement()) {
@@ -61,7 +68,7 @@ public final class Database implements Transactions {
                 return work.run(connection);
             }
         } catch (SQLException e) {
-            throw new PersistenceException("Error de base de datos: " + e.getMessage(), e);
+            throw new IllegalStateException("Error de base de datos: " + e.getMessage(), e);
         }
     }
 
@@ -82,7 +89,7 @@ public final class Database implements Transactions {
                 current.remove();
             }
         } catch (SQLException e) {
-            throw new PersistenceException("Error de transaccion: " + e.getMessage(), e);
+            throw new IllegalStateException("Error de transaccion: " + e.getMessage(), e);
         }
     }
 
@@ -91,11 +98,30 @@ public final class Database implements Transactions {
         try (Connection connection = connect(); Statement statement = connection.createStatement()) {
             statement.execute("SHUTDOWN");
         } catch (SQLException e) {
-            throw new PersistenceException("No se pudo cerrar la base de datos", e);
+            throw new IllegalStateException("No se pudo cerrar la base de datos", e);
         }
     }
 
     private Connection connect() throws SQLException {
         return DriverManager.getConnection(url, user, password);
+    }
+
+    // ---- Conversiones java.time <-> JDBC (los instantes se guardan en UTC) --------------
+
+    static void setInstant(PreparedStatement statement, int index, Instant instant) throws SQLException {
+        statement.setObject(index, instant == null ? null : instant.atOffset(ZoneOffset.UTC));
+    }
+
+    static Instant instant(ResultSet rs, String column) throws SQLException {
+        OffsetDateTime value = rs.getObject(column, OffsetDateTime.class);
+        return value == null ? null : value.toInstant();
+    }
+
+    static void setDate(PreparedStatement statement, int index, LocalDate date) throws SQLException {
+        statement.setObject(index, date == null ? null : Date.valueOf(date));
+    }
+
+    static LocalDate date(ResultSet rs, String column) throws SQLException {
+        return rs.getObject(column, LocalDate.class);
     }
 }

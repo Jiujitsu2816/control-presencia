@@ -29,8 +29,8 @@ public final class JdbcClockEventRepository implements ClockEventRepository {
                 st.setString(1, e.id());
                 st.setString(2, e.personId());
                 st.setString(3, e.type().name());
-                Jdbc.setInstant(st, 4, e.occurredAt());
-                Jdbc.setInstant(st, 5, e.recordedAt());
+                Database.setInstant(st, 4, e.occurredAt());
+                Database.setInstant(st, 5, e.recordedAt());
                 st.setString(6, e.source().name());
                 st.setString(7, e.note());
                 st.setString(8, e.workplaceId());
@@ -58,8 +58,8 @@ public final class JdbcClockEventRepository implements ClockEventRepository {
                 + (personId == null ? "" : " AND person_id = ?") + ORDER;
         return db.run(c -> {
             try (var st = c.prepareStatement(sql)) {
-                Jdbc.setInstant(st, 1, from);
-                Jdbc.setInstant(st, 2, to);
+                Database.setInstant(st, 1, from);
+                Database.setInstant(st, 2, to);
                 if (personId != null) st.setString(3, personId);
                 try (ResultSet rs = st.executeQuery()) {
                     List<ClockEvent> result = new ArrayList<>();
@@ -72,8 +72,8 @@ public final class JdbcClockEventRepository implements ClockEventRepository {
 
     private static ClockEvent map(ResultSet rs) throws SQLException {
         return new ClockEvent(rs.getString("id"), rs.getString("person_id"),
-                ClockEventType.valueOf(rs.getString("event_type")), Jdbc.instant(rs, "occurred_at"),
-                Jdbc.instant(rs, "recorded_at"), ClockSource.valueOf(rs.getString("source")), rs.getString("note"),
+                ClockEventType.valueOf(rs.getString("event_type")), Database.instant(rs, "occurred_at"),
+                Database.instant(rs, "recorded_at"), ClockSource.valueOf(rs.getString("source")), rs.getString("note"),
                 rs.getString("workplace_id"));
     }
 }

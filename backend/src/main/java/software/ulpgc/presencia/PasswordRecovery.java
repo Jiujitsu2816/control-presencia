@@ -7,7 +7,6 @@ import software.ulpgc.presencia.infrastructure.persistence.Database;
 import software.ulpgc.presencia.infrastructure.persistence.JdbcAuditTrail;
 import software.ulpgc.presencia.infrastructure.persistence.JdbcPersonRepository;
 import software.ulpgc.presencia.infrastructure.persistence.JdbcUserAccountRepository;
-import software.ulpgc.presencia.infrastructure.persistence.PersistenceException;
 import software.ulpgc.presencia.infrastructure.security.InMemorySessionRepository;
 import software.ulpgc.presencia.infrastructure.security.Pbkdf2PasswordHasher;
 
@@ -39,7 +38,7 @@ public final class PasswordRecovery {
         Database db = new Database(config.dbUrl(), config.dbUser(), config.dbPassword());
         try {
             db.migrate();
-        } catch (PersistenceException e) {
+        } catch (IllegalStateException e) {
             out.println("No se pudo abrir la base de datos " + config.dbUrl() + ".");
             out.println("Si el backend esta en marcha, detenlo (Ctrl+C) y vuelve a ejecutar esta orden.");
             out.println("Detalle: " + e.getMessage());

@@ -29,7 +29,7 @@ public final class PersonAdministrationService implements PersonAdministrationUs
             if (people.findById(person.id()).isPresent())
                 throw new DomainException(ErrorCode.PERSON_ALREADY_EXISTS, "Ya existe una persona con id '" + person.id() + "'");
             people.save(person);
-            audit.record(Actors.normalize(command.actor()), "PERSON_CREATED", "person", person.id(),
+            audit.record(command.actor(), "PERSON_CREATED", "person", person.id(),
                     person.displayName() + (person.team() == null ? "" : " (equipo " + person.team() + ")"));
             return person;
         });

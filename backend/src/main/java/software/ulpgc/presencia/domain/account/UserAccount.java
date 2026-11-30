@@ -26,6 +26,19 @@ public record UserAccount(String username, Role role, String personId, String pa
         Require.present(createdAt, "createdAt");
     }
 
+    public static final int MIN_PASSWORD_LENGTH = 8;
+    public static final int MAX_PASSWORD_LENGTH = 128;
+
+    /** Requisitos minimos de una clave nueva. */
+    public static char[] checkPassword(char[] password) {
+        Require.that(password != null && password.length >= MIN_PASSWORD_LENGTH && password.length <= MAX_PASSWORD_LENGTH,
+                "La clave debe tener entre " + MIN_PASSWORD_LENGTH + " y " + MAX_PASSWORD_LENGTH + " caracteres");
+        boolean blank = true;
+        for (char c : password) if (!Character.isWhitespace(c)) blank = false;
+        Require.that(!blank, "La clave no puede estar en blanco");
+        return password;
+    }
+
     public static String normalize(String username) {
         return Require.text(username, "username", 32).toLowerCase();
     }

@@ -3,6 +3,7 @@ package software.ulpgc.presencia.infrastructure.http;
 import software.ulpgc.presencia.application.port.in.AccountAdministrationUseCase.CreateAccountCommand;
 import software.ulpgc.presencia.application.port.in.AccountAdministrationUseCase;
 import software.ulpgc.presencia.application.port.in.AttendanceQueryUseCase;
+import software.ulpgc.presencia.application.port.in.AuditQueryUseCase;
 import software.ulpgc.presencia.application.port.in.AuthenticationUseCase.LoginResult;
 import software.ulpgc.presencia.application.port.in.AuthenticationUseCase;
 import software.ulpgc.presencia.application.port.in.PersonAdministrationUseCase.RegisterPersonCommand;
@@ -28,26 +29,26 @@ import software.ulpgc.presencia.domain.person.Person;
 import software.ulpgc.presencia.domain.schedule.OnCallMode;
 import software.ulpgc.presencia.domain.schedule.ScheduleKind;
 import software.ulpgc.presencia.domain.workplace.Workplace;
-import software.ulpgc.presencia.infrastructure.http.dto.AccountDto;
-import software.ulpgc.presencia.infrastructure.http.dto.AccountRequest;
-import software.ulpgc.presencia.infrastructure.http.dto.AssignmentDto;
-import software.ulpgc.presencia.infrastructure.http.dto.AssignmentRequest;
-import software.ulpgc.presencia.infrastructure.http.dto.AuditDto;
-import software.ulpgc.presencia.infrastructure.http.dto.ClockEventDto;
-import software.ulpgc.presencia.infrastructure.http.dto.ClockEventRequest;
-import software.ulpgc.presencia.infrastructure.http.dto.ClockEventResponse;
-import software.ulpgc.presencia.infrastructure.http.dto.DailyAttendanceDto;
-import software.ulpgc.presencia.infrastructure.http.dto.HolidayDto;
-import software.ulpgc.presencia.infrastructure.http.dto.IncidentDto;
-import software.ulpgc.presencia.infrastructure.http.dto.LoginRequest;
-import software.ulpgc.presencia.infrastructure.http.dto.LoginResponse;
-import software.ulpgc.presencia.infrastructure.http.dto.PasswordRequest;
-import software.ulpgc.presencia.infrastructure.http.dto.PersonDto;
-import software.ulpgc.presencia.infrastructure.http.dto.PresenceDto;
-import software.ulpgc.presencia.infrastructure.http.dto.ReportDto;
-import software.ulpgc.presencia.infrastructure.http.dto.Times;
-import software.ulpgc.presencia.infrastructure.http.dto.UserDto;
-import software.ulpgc.presencia.infrastructure.http.dto.WorkplaceDto;
+import software.ulpgc.presencia.infrastructure.http.ApiDto.AccountDto;
+import software.ulpgc.presencia.infrastructure.http.ApiDto.AccountRequest;
+import software.ulpgc.presencia.infrastructure.http.ApiDto.AssignmentDto;
+import software.ulpgc.presencia.infrastructure.http.ApiDto.AssignmentRequest;
+import software.ulpgc.presencia.infrastructure.http.ApiDto.AuditDto;
+import software.ulpgc.presencia.infrastructure.http.ApiDto.ClockEventDto;
+import software.ulpgc.presencia.infrastructure.http.ApiDto.ClockEventRequest;
+import software.ulpgc.presencia.infrastructure.http.ApiDto.ClockEventResponse;
+import software.ulpgc.presencia.infrastructure.http.ApiDto.DailyAttendanceDto;
+import software.ulpgc.presencia.infrastructure.http.ApiDto.HolidayDto;
+import software.ulpgc.presencia.infrastructure.http.ApiDto.IncidentDto;
+import software.ulpgc.presencia.infrastructure.http.ApiDto.LoginRequest;
+import software.ulpgc.presencia.infrastructure.http.ApiDto.LoginResponse;
+import software.ulpgc.presencia.infrastructure.http.ApiDto.PasswordRequest;
+import software.ulpgc.presencia.infrastructure.http.ApiDto.PersonDto;
+import software.ulpgc.presencia.infrastructure.http.ApiDto.PresenceDto;
+import software.ulpgc.presencia.infrastructure.http.ApiDto.ReportDto;
+import software.ulpgc.presencia.infrastructure.http.ApiDto.Times;
+import software.ulpgc.presencia.infrastructure.http.ApiDto.UserDto;
+import software.ulpgc.presencia.infrastructure.http.ApiDto.WorkplaceDto;
 import software.ulpgc.presencia.infrastructure.json.ScheduleDocument;
 
 import java.time.Clock;
@@ -75,6 +76,7 @@ public final class ApiRoutes {
     private final ScheduleAdministrationUseCase schedules;
     private final RegisterClockEventUseCase clocking;
     private final AttendanceQueryUseCase queries;
+    private final AuditQueryUseCase auditLog;
     private final Clock clock;
     private final ZoneId zone;
     private final Times times;
@@ -82,7 +84,7 @@ public final class ApiRoutes {
     public ApiRoutes(AuthenticationUseCase auth, AccountAdministrationUseCase accounts,
                      PersonAdministrationUseCase people, WorkplaceAdministrationUseCase workplaces,
                      ScheduleAdministrationUseCase schedules, RegisterClockEventUseCase clocking,
-                     AttendanceQueryUseCase queries, Clock clock, ZoneId zone) {
+                     AttendanceQueryUseCase queries, AuditQueryUseCase auditLog, Clock clock, ZoneId zone) {
         this.auth = auth;
         this.accounts = accounts;
         this.people = people;
@@ -90,6 +92,7 @@ public final class ApiRoutes {
         this.schedules = schedules;
         this.clocking = clocking;
         this.queries = queries;
+        this.auditLog = auditLog;
         this.clock = clock;
         this.zone = zone;
         this.times = new Times(zone);
@@ -213,7 +216,7 @@ public final class ApiRoutes {
                 })
                 .get("/api/audit", r -> {
                     admin(r);
-                    return ApiResponse.ok(queries.audit(r.queryInt("limit", 50)).stream()
+                    return ApiResponse.ok(auditLog.recentChanges(r.queryInt("limit", 50)).stream()
                             .map(a -> AuditDto.from(a, times)).toList());
                 });
     }

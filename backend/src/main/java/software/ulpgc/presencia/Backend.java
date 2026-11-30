@@ -1,8 +1,11 @@
 package software.ulpgc.presencia;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.fasterxml.jackson.datatype.jsr310.ser.LocalTimeSerializer;
 import software.ulpgc.presencia.application.port.in.AccountAdministrationUseCase;
-import software.ulpgc.presencia.application.port.in.AttendanceQueryUseCase;
 import software.ulpgc.presencia.application.port.in.AuthenticationUseCase;
 import software.ulpgc.presencia.application.port.in.PersonAdministrationUseCase;
 import software.ulpgc.presencia.application.port.in.RegisterClockEventUseCase;
@@ -19,7 +22,6 @@ import software.ulpgc.presencia.infrastructure.config.AppConfig;
 import software.ulpgc.presencia.infrastructure.http.ApiRoutes;
 import software.ulpgc.presencia.infrastructure.http.HttpApiServer;
 import software.ulpgc.presencia.infrastructure.http.Router;
-import software.ulpgc.presencia.infrastructure.json.JsonMapper;
 import software.ulpgc.presencia.infrastructure.persistence.Database;
 import software.ulpgc.presencia.infrastructure.persistence.JdbcAssignmentRepository;
 import software.ulpgc.presencia.infrastructure.persistence.JdbcAuditTrail;
@@ -35,6 +37,8 @@ import software.ulpgc.presencia.infrastructure.seed.DemoData;
 
 import java.io.IOException;
 import java.time.Clock;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.time.ZoneId;
 
 /**
@@ -47,7 +51,7 @@ public final class Backend implements AutoCloseable {
 
     public Backend(AppConfig config, Clock clock) throws IOException {
         ZoneId zone = config.zone();
-        ObjectMapper json = JsonMapper.create();
+        ObjectMapper json = objectMapper();
         db = new Database(config.dbUrl(), config.dbUser(), config.dbPassword());
         db.migrate();
 
@@ -72,12 +76,12 @@ public final class Backend implements AutoCloseable {
                 assignmentRepository, personRepository, holidayRepository, workplaceRepository, audit, db);
         RegisterClockEventUseCase clocking = new RegisterClockEventService(personRepository, eventRepository,
                 assignmentRepository, audit, db, clock, zone);
-        AttendanceQueryUseCase queries = new AttendanceQueryService(personRepository, scheduleRepository,
+        AttendanceQueryService queries = new AttendanceQueryService(personRepository, scheduleRepository,
                 assignmentRepository, holidayRepository, eventRepository, workplaceRepository,
                 audit, clock, zone);
         if (config.seed()) new DemoData(people, workplaces, schedules, clocking, clock, zone).loadIfEmpty();
 
-        Router routes = new ApiRoutes(auth, accounts, people, workplaces, schedules, clocking, queries,
+        Router routes = new ApiRoutes(auth, accounts, people, workplaces, schedules, clocking, queries, queries,
                 clock, zone).router();
         try {
             server = new HttpApiServer(config.host(), config.port(), routes, json, config.allowedOrigin());
@@ -100,5 +104,17 @@ public final class Backend implements AutoCloseable {
     public void close() {
         server.close();
         db.shutdown();
+    }
+
+    /** Jackson: fechas ISO-8601, horas "HH:mm" y rechazo de campos desconocidos en el contrato. */
+    static ObjectMapper objectMapper() {
+        JavaTimeModule time = new JavaTimeModule();
+        time.addSerializer(LocalTime.class, new LocalTimeSerializer(DateTimeFormatter.ofPattern("HH:mm")));
+        return new ObjectMapper()
+                .registerModule(time)
+                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+                .disable(DeserializationFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE)
+                .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                .enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES);
     }
 }

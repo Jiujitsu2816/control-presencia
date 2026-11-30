@@ -48,7 +48,7 @@ public final class ScheduleAdministrationService implements ScheduleAdministrati
         Schedule schedule = factory.apply("SCH-" + UUID.randomUUID().toString().substring(0, 8));
         return transactions.inTransaction(() -> {
             schedules.save(schedule);
-            audit.record(Actors.normalize(actor), "SCHEDULE_CREATED", "schedule", schedule.id(),
+            audit.record(actor, "SCHEDULE_CREATED", "schedule", schedule.id(),
                     schedule.name() + ": " + schedule.summary());
             return schedule;
         });
@@ -84,7 +84,7 @@ public final class ScheduleAdministrationService implements ScheduleAdministrati
                                 + ") del mismo destino");
                     });
             assignments.save(assignment);
-            audit.record(Actors.normalize(command.actor()), "SCHEDULE_ASSIGNED", "assignment", assignment.id(),
+            audit.record(command.actor(), "SCHEDULE_ASSIGNED", "assignment", assignment.id(),
                     schedule.name() + " -> " + assignment.targetType() + " " + assignment.targetId() + " desde "
                             + assignment.validFrom() + (assignment.validTo() == null ? "" : " hasta " + assignment.validTo())
                             + (assignment.workplaceId() == null ? "" : " en " + assignment.workplaceId()));
@@ -118,7 +118,7 @@ public final class ScheduleAdministrationService implements ScheduleAdministrati
             if (holidays.findByDate(holiday.date()).isPresent())
                 throw new DomainException(ErrorCode.HOLIDAY_ALREADY_EXISTS, "Ya hay un festivo el " + holiday.date());
             holidays.save(holiday);
-            audit.record(Actors.normalize(actor), "HOLIDAY_CREATED", "holiday", holiday.date().toString(),
+            audit.record(actor, "HOLIDAY_CREATED", "holiday", holiday.date().toString(),
                     holiday.description());
             return holiday;
         });

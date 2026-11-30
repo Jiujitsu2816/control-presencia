@@ -8,8 +8,7 @@ import software.ulpgc.presencia.application.port.out.SessionRepository;
 import software.ulpgc.presencia.application.port.out.Transactions;
 import software.ulpgc.presencia.application.port.out.UserAccountRepository;
 import software.ulpgc.presencia.application.security.Principal;
-import software.ulpgc.presencia.application.security.Session;
-import software.ulpgc.presencia.domain.account.PasswordPolicy;
+import software.ulpgc.presencia.application.port.out.SessionRepository.Session;
 import software.ulpgc.presencia.domain.account.Role;
 import software.ulpgc.presencia.domain.account.UserAccount;
 import software.ulpgc.presencia.domain.error.DomainException;
@@ -62,7 +61,7 @@ public final class AuthenticationService implements AuthenticationUseCase {
     @Override
     public synchronized LoginResult setup(String username, char[] password) {
         try {
-            PasswordPolicy.check(password);
+            UserAccount.checkPassword(password);
             UserAccount account = transactions.inTransaction(() -> {
                 if (!setupRequired())
                     throw new DomainException(ErrorCode.SETUP_ALREADY_DONE, "Ya existe una cuenta de responsable; inicia sesion");

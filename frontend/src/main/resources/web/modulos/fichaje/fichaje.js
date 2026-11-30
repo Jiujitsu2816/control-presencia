@@ -87,7 +87,7 @@ async function mount(root, { api, user, isAdmin }) {
     const workplaceName = (id) => workplaces.find((w) => w.id === id)?.name ?? (id ?? "—");
     schedule.replaceChildren(
       el("h3", {}, "Asignaciones"),
-      wrap(table(["Horario", "Centro", "Desde", "Hasta", "Origen"],
+      wrap(table(["Horario", "Centro", "Desde", "Hasta", "Asignación"],
         assignments.map((a) => el("tr", {}, el("td", {}, scheduleName(a.scheduleId)),
           el("td", {}, workplaceName(a.workplaceId)), el("td", { class: "date" }, a.validFrom),
           el("td", { class: "date" }, a.validTo ?? "sin fin"),

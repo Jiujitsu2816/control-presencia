@@ -9,7 +9,7 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import software.ulpgc.presencia.domain.error.DomainException;
 import software.ulpgc.presencia.domain.error.ErrorCode;
-import software.ulpgc.presencia.infrastructure.http.dto.ErrorDto;
+import software.ulpgc.presencia.infrastructure.http.ApiDto.ErrorDto;
 
 import java.io.IOException;
 import java.io.InputStream;

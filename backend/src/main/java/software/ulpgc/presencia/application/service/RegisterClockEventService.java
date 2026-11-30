@@ -76,7 +76,7 @@ public final class RegisterClockEventService implements RegisterClockEventUseCas
                 ClockEvent event = new ClockEvent(UUID.randomUUID().toString(), person.id(), type, at, now, source,
                         command.note(), workplace);
                 events.append(event);
-                audit.record(Actors.normalize(command.actor()), "CLOCK_" + type, "clock_event", event.id(),
+                audit.record(command.actor(), "CLOCK_" + type, "clock_event", event.id(),
                         person.id() + " " + type + " " + at + " origen " + source
                                 + (command.timestamp() == null ? "" : " (hora indicada manualmente)"));
                 return event;

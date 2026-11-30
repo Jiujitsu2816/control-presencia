@@ -26,7 +26,7 @@ public final class JdbcUserAccountRepository implements UserAccountRepository {
                 st.setString(2, a.role().name());
                 st.setString(3, a.personId());
                 st.setString(4, a.passwordHash());
-                Jdbc.setInstant(st, 5, a.createdAt());
+                Database.setInstant(st, 5, a.createdAt());
                 return st.executeUpdate();
             }
         });
@@ -81,6 +81,6 @@ public final class JdbcUserAccountRepository implements UserAccountRepository {
 
     private static UserAccount map(ResultSet rs) throws SQLException {
         return new UserAccount(rs.getString("username"), Role.valueOf(rs.getString("role")), rs.getString("person_id"),
-                rs.getString("password_hash"), Jdbc.instant(rs, "created_at"));
+                rs.getString("password_hash"), Database.instant(rs, "created_at"));
     }
 }

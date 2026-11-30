@@ -7,7 +7,6 @@ import software.ulpgc.presencia.application.port.out.PersonRepository;
 import software.ulpgc.presencia.application.port.out.SessionRepository;
 import software.ulpgc.presencia.application.port.out.Transactions;
 import software.ulpgc.presencia.application.port.out.UserAccountRepository;
-import software.ulpgc.presencia.domain.account.PasswordPolicy;
 import software.ulpgc.presencia.domain.account.UserAccount;
 import software.ulpgc.presencia.domain.error.DomainException;
 import software.ulpgc.presencia.domain.error.ErrorCode;
@@ -41,7 +40,7 @@ public final class AccountAdministrationService implements AccountAdministration
     @Override
     public UserAccount create(CreateAccountCommand command) {
         try {
-            PasswordPolicy.check(command.password());
+            UserAccount.checkPassword(command.password());
             UserAccount account = new UserAccount(command.username(), command.role(), command.personId(),
                     hasher.hash(command.password()), clock.instant());
             return transactions.inTransaction(() -> {
@@ -54,7 +53,7 @@ public final class AccountAdministrationService implements AccountAdministration
                         throw new DomainException(ErrorCode.ACCOUNT_ALREADY_EXISTS, "La persona '" + account.personId() + "' ya tiene cuenta");
                 }
                 accounts.save(account);
-                audit.record(Actors.normalize(command.actor()), "ACCOUNT_CREATED", "account", account.username(),
+                audit.record(command.actor(), "ACCOUNT_CREATED", "account", account.username(),
                         account.role() + (account.personId() == null ? "" : " para " + account.personId()));
                 return account;
             });
@@ -71,14 +70,14 @@ public final class AccountAdministrationService implements AccountAdministration
     @Override
     public void resetPassword(String username, char[] password, String actor) {
         try {
-            PasswordPolicy.check(password);
+            UserAccount.checkPassword(password);
             String name = UserAccount.normalize(username);
             String hash = hasher.hash(password);
             transactions.inTransaction(() -> {
                 if (accounts.findByUsername(name).isEmpty())
                     throw new DomainException(ErrorCode.ACCOUNT_NOT_FOUND, "No existe el usuario '" + name + "'");
                 accounts.updatePassword(name, hash);
-                audit.record(Actors.normalize(actor), "PASSWORD_RESET", "account", name, "Clave cambiada");
+                audit.record(actor, "PASSWORD_RESET", "account", name, "Clave cambiada");
                 return null;
             });
             sessions.deleteByUsername(name);

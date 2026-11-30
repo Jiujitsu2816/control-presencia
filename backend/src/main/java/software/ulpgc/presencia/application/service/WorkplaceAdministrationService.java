@@ -28,7 +28,7 @@ public final class WorkplaceAdministrationService implements WorkplaceAdministra
             if (workplaces.findById(workplace.id()).isPresent())
                 throw new DomainException(ErrorCode.WORKPLACE_ALREADY_EXISTS, "Ya existe el centro '" + workplace.id() + "'");
             workplaces.save(workplace);
-            audit.record(Actors.normalize(actor), "WORKPLACE_CREATED", "workplace", workplace.id(), workplace.name());
+            audit.record(actor, "WORKPLACE_CREATED", "workplace", workplace.id(), workplace.name());
             return workplace;
         });
     }

@@ -228,7 +228,7 @@ flowchart LR
         SEED["infrastructure.seed<br/>DemoData"]
     end
     subgraph APP["Aplicación"]
-        PIN["port.in<br/>AuthenticationUseCase, AccountAdministrationUseCase<br/>RegisterClockEventUseCase<br/>AttendanceQueryUseCase<br/>ScheduleAdministrationUseCase<br/>PersonAdministrationUseCase<br/>WorkplaceAdministrationUseCase"]
+        PIN["port.in<br/>AuthenticationUseCase, AccountAdministrationUseCase<br/>RegisterClockEventUseCase<br/>AttendanceQueryUseCase, AuditQueryUseCase<br/>ScheduleAdministrationUseCase<br/>PersonAdministrationUseCase<br/>WorkplaceAdministrationUseCase"]
         SEC["security<br/>Principal, AccessControl"]
         SVC["service<br/>*Service (casos de uso)"]
         POUT["port.out<br/>PersonRepository, ScheduleRepository,<br/>AssignmentRepository, HolidayRepository,<br/>ClockEventRepository,<br/>WorkplaceRepository, UserAccountRepository,<br/>SessionRepository, PasswordHasher,<br/>AuditTrail, Transactions"]
@@ -277,7 +277,7 @@ control-presencia/
 │       │   ├── security/           Principal (usuario autenticado) y AccessControl (permisos)
 │       │   └── service/            Implementación de los casos de uso
 │       └── infrastructure/
-│           ├── http/               Adaptador HTTP (servidor, rutas con permisos, DTO, errores)
+│           ├── http/               Adaptador HTTP (servidor, rutas con permisos, ApiDto, errores)
 │           ├── persistence/        Adaptador JDBC/H2
 │           ├── security/           PBKDF2 y sesiones
 │           ├── json/               Representación JSON de horarios
@@ -437,7 +437,9 @@ Encapsuladas en `ClockingPolicy` (al fichar) y `AttendanceEvaluator` (al consult
 4. Una **entrada** exige un horario vigente ese día: sin ninguna asignación → `SCHEDULE_NOT_ASSIGNED`;
    con asignaciones, pero ninguna cubre la fecha → `DATE_OUT_OF_PERIOD`. La salida no lo exige (cierra
    la entrada abierta, aunque sea de un turno de noche).
-5. Se puede indicar la hora del fichaje (corrección de un olvido, origen `ADMIN`); queda guardada
+5. El **origen** no lo elige nadie: lo decide el sistema según quién ficha (empleado → `WEB`,
+   responsable fichando por otra persona → `ADMIN`, datos iniciales → `IMPORT`).
+6. Solo un responsable puede indicar la hora del fichaje (corrección de un olvido); queda guardada
    también la hora real de registro (`recordedAt`) y se audita.
 
 **Al evaluar**
@@ -490,7 +492,7 @@ cualquiera; **Responsable** = solo perfil ADMIN.
 | POST | `/api/assignments` | Responsable | `{"scheduleId","personId" o "team","validFrom","validTo"?,"workplaceId"?}` | 201 |
 | GET | `/api/holidays` | Sesión | — | `[{"date","description"}]` |
 | POST | `/api/holidays` | Responsable | `{"date","description"}` | 201 |
-| POST | `/api/clock-events` | Propio | `{"personId"?,"type":"ENTRY"\|"EXIT","source"?,"timestamp"?,"note"?}` | 201 `{"event","presence"}` |
+| POST | `/api/clock-events` | Propio | `{"personId"?,"type":"ENTRY"\|"EXIT","timestamp"?,"note"?}` | 201 `{"event","presence"}` |
 | GET | `/api/clock-events` | Propio | `?personId=&from=&to=` | `[ClockEvent]` (con `workplaceId`) |
 | GET | `/api/presence` | Responsable | — | `[Presence]` (con `workplace`) |
 | GET | `/api/presence/{personId}` | Propio | — | `Presence` |
@@ -498,9 +500,9 @@ cualquiera; **Responsable** = solo perfil ADMIN.
 | GET | `/api/incidents` | Propio | `?personId=&from=&to=&type=` | `[Incident]` |
 | GET | `/api/audit` | Responsable | `?limit=` (1–500) | `[AuditEntry]` |
 
-Reglas del fichaje de un **empleado**: siempre sobre sí mismo, origen `WEB` (por defecto) o `KIOSK` y con
-la hora del servidor; indicar `timestamp` u origen `ADMIN` devuelve `403`. El **responsable** puede fichar
-para cualquier persona y con hora indicada (corrección de olvidos, origen `ADMIN`).
+Reglas del fichaje: el **empleado** ficha siempre sobre sí mismo y con la hora del servidor (indicar
+`timestamp` devuelve `403`); el **responsable** puede fichar por cualquier persona y con hora indicada. El
+origen no se envía: el servidor guarda `WEB` para el empleado y `ADMIN` para el responsable.
 
 Ejemplo de fichaje y su respuesta:
 
