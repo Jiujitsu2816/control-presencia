@@ -22,10 +22,6 @@ async function mount(root, { api, user, isAdmin }) {
 
   // Controles solo del responsable
   const person = el("select", { id: "person" });
-  const source = el("select", { id: "source" },
-    el("option", { value: "KIOSK" }, "Terminal de fichaje (KIOSK)"),
-    el("option", { value: "WEB" }, "Web o móvil (WEB)"),
-    el("option", { value: "ADMIN" }, "Corrección de administración (ADMIN)"));
   const timestamp = el("input", { type: "datetime-local", id: "timestamp" });
   const note = el("input", { type: "text", id: "note", maxlength: 200, placeholder: "p. ej. Olvido de fichaje" });
 
@@ -34,14 +30,14 @@ async function mount(root, { api, user, isAdmin }) {
   root.append(
     card(isAdmin ? "Registro de asistencia" : `Hola, ${user.displayName}`,
       isAdmin
-        ? el("div", { class: "grid" }, field("Persona", person), field("Origen del fichaje", source))
+        ? el("div", { class: "grid" }, field("Persona", person))
         : hint("Pulsa ENTRADA al empezar tu jornada y SALIDA al terminarla. Se registra la hora del servidor."),
       status,
       el("div", { class: "actions" }, entry, exit),
       isAdmin ? el("details", {},
         el("summary", {}, "Corrección manual (indicar hora y nota)"),
         hint("Para corregir un olvido: el fichaje se registra con la hora indicada (no puede ser futura ni anterior al último "
-          + "fichaje) y queda auditado con la hora real en que se introdujo. Usa el origen ADMIN."),
+          + "fichaje) y queda auditado con la hora real en que se introdujo."),
         el("div", { class: "grid" }, field("Hora del fichaje", timestamp), field("Nota", note))) : null,
       message),
     card(isAdmin ? "Fichajes de hoy" : "Mis fichajes de hoy", events),
@@ -110,7 +106,6 @@ async function mount(root, { api, user, isAdmin }) {
   async function clock(type) {
     const body = { personId: selected(), type };
     if (isAdmin) {
-      body.source = source.value;
       if (timestamp.value) body.timestamp = new Date(timestamp.value).toISOString();
       if (note.value.trim()) body.note = note.value.trim();
     }

@@ -77,7 +77,7 @@ class UseCasesTest {
 
     private void clockAt(String person, ClockEventType type, Instant at) {
         clock.set(at);
-        clocking.register(new RegisterClockEventCommand(person, type, ClockSource.KIOSK, null, null, "kiosko"));
+        clocking.register(new RegisterClockEventCommand(person, type, ClockSource.WEB, null, null, "kiosko"));
     }
 
     @Test
@@ -108,7 +108,7 @@ class UseCasesTest {
         assertError(ErrorCode.DUPLICATE_CLOCK_EVENT, () -> clockAt("EMP-1", ClockEventType.ENTRY, at(MONDAY, 8, 1)));
         assertError(ErrorCode.DATE_OUT_OF_PERIOD, () -> clockAt("EMP-2", ClockEventType.ENTRY, at(MONDAY.plusDays(3), 8, 0)));
         assertError(ErrorCode.INVALID_DATA, () -> clocking.register(
-                new RegisterClockEventCommand("EMP-1", null, ClockSource.KIOSK, null, null, "x")));
+                new RegisterClockEventCommand("EMP-1", null, ClockSource.WEB, null, null, "x")));
         assertEquals(1, adapters.events.size(), "los fichajes rechazados no se guardan");
     }
 

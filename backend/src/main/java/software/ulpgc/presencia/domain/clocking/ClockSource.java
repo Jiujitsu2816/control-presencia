@@ -1,13 +1,14 @@
 package software.ulpgc.presencia.domain.clocking;
 
-/** Origen del fichaje, guardado para la trazabilidad. */
+/**
+ * Origen del fichaje, guardado para la trazabilidad (requisito 9). No lo elige el usuario: lo
+ * decide el sistema segun quien registra el fichaje.
+ */
 public enum ClockSource {
-    /** Terminal de fichaje (aplicacion de registro de asistencia). */
-    KIOSK,
-    /** Aplicacion web o movil personal. */
+    /** El propio empleado, desde la aplicacion web (movil, ordenador o terminal de entrada). */
     WEB,
-    /** Registro manual realizado por administracion (p. ej. olvido de fichaje). */
+    /** Un responsable en nombre de otra persona (p. ej. para corregir un olvido). */
     ADMIN,
-    /** Carga de datos iniciales o importacion. */
+    /** Carga de datos iniciales. */
     IMPORT
 }

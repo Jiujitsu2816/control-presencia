@@ -53,7 +53,6 @@ import software.ulpgc.presencia.infrastructure.json.ScheduleDocument;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -69,9 +68,6 @@ import java.util.stream.Collectors;
  * consultar y fichar sus propios datos; el resto de operaciones son del responsable.
  */
 public final class ApiRoutes {
-    /** Origenes que puede usar un empleado al fichar (ADMIN e IMPORT son de administracion). */
-    private static final EnumSet<ClockSource> EMPLOYEE_SOURCES = EnumSet.of(ClockSource.KIOSK, ClockSource.WEB);
-
     private final AuthenticationUseCase auth;
     private final AccountAdministrationUseCase accounts;
     private final PersonAdministrationUseCase people;
@@ -251,7 +247,6 @@ public final class ApiRoutes {
         body.put("serverTime", times.of(clock.instant()));
         body.put("scheduleKinds", ScheduleKind.values());
         body.put("onCallModes", OnCallMode.values());
-        body.put("clockSources", ClockSource.values());
         body.put("incidentTypes", IncidentType.values());
         return body;
     }
@@ -267,19 +262,16 @@ public final class ApiRoutes {
     }
 
     /**
-     * Un empleado solo ficha para si mismo, desde el terminal o la web y con la hora del
-     * servidor. Las correcciones con hora indicada son del responsable.
+     * Un empleado solo ficha para si mismo y con la hora del servidor (origen WEB). Un
+     * responsable puede fichar por otra persona e indicar la hora (origen ADMIN). El origen
+     * no se elige: se deduce de quien registra el fichaje.
      */
     private ClockEventResponse clockIn(ApiRequest r, Principal principal) throws Exception {
         ClockEventRequest body = r.body(ClockEventRequest.class);
         String personId = AccessControl.personScope(principal, body.personId());
-        ClockSource source = body.source() == null && !principal.isAdmin() ? ClockSource.WEB : body.source();
-        if (!principal.isAdmin()) {
-            if (body.timestamp() != null)
-                throw new DomainException(ErrorCode.FORBIDDEN, "Solo un responsable puede registrar fichajes con una hora indicada");
-            if (source != null && !EMPLOYEE_SOURCES.contains(source))
-                throw new DomainException(ErrorCode.FORBIDDEN, "Origen no permitido para un empleado: " + source);
-        }
+        if (!principal.isAdmin() && body.timestamp() != null)
+            throw new DomainException(ErrorCode.FORBIDDEN, "Solo un responsable puede registrar fichajes con una hora indicada");
+        ClockSource source = principal.isAdmin() ? ClockSource.ADMIN : ClockSource.WEB;
         ClockEvent event = clocking.register(new RegisterClockEventCommand(personId, body.type(), source,
                 body.timestamp() == null ? null : body.timestamp().toInstant(), body.note(), principal.username()));
         return new ClockEventResponse(ClockEventDto.from(event, times), presence(event.personId()));
