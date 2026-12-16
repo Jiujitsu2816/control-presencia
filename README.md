@@ -248,34 +248,46 @@ flowchart LR
     SECA -. implementa .-> POUT
 ```
 
-Reglas de dependencia (comprobadas por `ArchitectureTest`):
+El proyecto se divide en **tres módulos Maven** que materializan la arquitectura:
 
-- `domain` solo usa el JDK: no importa nada de `application`, `infrastructure`, Jackson, H2, JDBC ni HTTP.
-- `application` solo depende de `domain` y de sus propios puertos.
-- Los adaptadores HTTP y de persistencia no se conocen entre sí.
+| Módulo | Contenido | Depende de |
+|---|---|---|
+| `core` (`presencia-core`) | `domain` (modelo y reglas) y `application` (casos de uso, puertos, permisos) | **nada** (solo el JDK) |
+| `backend` (`presencia-backend`) | `infrastructure` (HTTP, JDBC/H2, PBKDF2, configuración, datos de ejemplo) y la raíz de composición `Backend` | `core`, Jackson, H2 |
+| `frontend` (`presencia-frontend`) | Aplicación web y su servidor estático | nada (habla con el backend por HTTP) |
+
+Reglas de dependencia:
+
+- **`core` no puede depender de la infraestructura: lo impone Maven**, porque el módulo no tiene
+  Jackson, H2 ni ningún adaptador como dependencia (un `import` de JDBC o Jackson no compila).
+- `domain` no importa `application` (`ArchitectureTest` en core) y el core solo usa el JDK.
+- Los adaptadores HTTP y de persistencia no se conocen entre sí (`AdapterIndependenceTest` en backend).
 - `Backend` es la **raíz de composición**: el único sitio que instancia implementaciones concretas.
 
 Los casos de uso se han probado también con **adaptadores en memoria**
-(`backend/src/test/.../support/InMemoryAdapters.java`), lo que demuestra que los puertos de salida son
+(`core/src/test/.../support/InMemoryAdapters.java`), lo que demuestra que los puertos de salida son
 sustituibles.
 
 ## 6. Estructura de la entrega y clases principales
 
 ```
 control-presencia/
-├── pom.xml                         POM padre (módulos backend y frontend; JDK 21)
+├── pom.xml                         POM padre (módulos core, backend y frontend; JDK 21)
 ├── mvnw, mvnw.cmd, .mvn/           Maven Wrapper (no hace falta instalar Maven)
 ├── .run/                           Configuraciones de ejecución de IntelliJ
-├── backend/                        presencia-backend (API HTTP/JSON, arquitectura hexagonal)
+├── core/                           presencia-core: núcleo hexagonal, sin dependencias externas
+│   └── src/main/java/software/ulpgc/presencia/
+│       ├── domain/                 Modelo y reglas (horarios, fichajes, evaluador...)
+│       └── application/
+│           ├── port/in/            Casos de uso (interfaces y comandos)
+│           ├── port/out/           Puertos de salida
+│           ├── security/           Principal (usuario autenticado) y AccessControl (permisos)
+│           └── service/            Implementación de los casos de uso
+├── backend/                        presencia-backend: adaptadores y servidor (depende de core)
 │   └── src/main/java/software/ulpgc/presencia/
 │       ├── BackendApplication.java Punto de entrada
 │       ├── Backend.java            Raíz de composición
-│       ├── domain/                 Modelo y reglas (sin dependencias)
-│       ├── application/
-│       │   ├── port/in/            Casos de uso (interfaces y comandos)
-│       │   ├── port/out/           Puertos de salida
-│       │   ├── security/           Principal (usuario autenticado) y AccessControl (permisos)
-│       │   └── service/            Implementación de los casos de uso
+│       ├── PasswordRecovery.java   Recuperación local de acceso
 │       └── infrastructure/
 │           ├── http/               Adaptador HTTP (servidor, rutas con permisos, ApiDto, errores)
 │           ├── persistence/        Adaptador JDBC/H2
@@ -656,7 +668,7 @@ Fichaje en nombre de una persona sin horario: rechazado con `SCHEDULE_NOT_ASSIGN
 | `PasswordRecoveryTest` (2) | Recuperación local del acceso del responsable: lista de cuentas, clave nueva válida, la antigua deja de valer y queda auditado |
 | `SecurityUseCasesTest` (5) | Primer responsable una sola vez, inicio de sesión, caducidad y cierre de sesión, cuentas (una por persona) y cambio de clave que cierra sesiones, reglas de `AccessControl` |
 | `HttpApiIntegrationTest` (8) | Backend real (HTTP + H2): flujo de fichaje y consulta, **todos los códigos de error**, los 4 tipos de horario, **persistencia tras reiniciar**, datos iniciales, CORS, **401/403** y que un **empleado solo accede a sus datos** (y ficha con su centro) |
-| `ArchitectureTest` (3) | Reglas de dependencia de la arquitectura hexagonal |
+| `ArchitectureTest` (2, core) y `AdapterIndependenceTest` (1, backend) | Reglas de dependencia: el dominio no usa la aplicación, el core solo usa el JDK y los adaptadores no se conocen |
 | `Pbkdf2PasswordHasherTest` (2) | Sal aleatoria, verificación y hashes mal formados |
 | `FrontendServerTest` (3) | Se sirven el inicio de sesión, la aplicación y los cuatro módulos; `/config.js`; redirecciones y rutas no válidas |
 

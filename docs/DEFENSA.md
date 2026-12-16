@@ -57,8 +57,18 @@ infrastructure (adaptadores) ──► application (casos de uso + puertos) ─�
    http, persistence, security          port.in / port.out / service           sin dependencias
 ```
 
-**Regla de dependencia:** las flechas solo apuntan hacia dentro. El dominio no importa nada de JDBC,
-HTTP ni Jackson. Lo comprueba una prueba automática: `ArchitectureTest.domainDependsOnlyOnTheJdk`.
+**Regla de dependencia:** las flechas solo apuntan hacia dentro. Se materializa en **tres módulos Maven**:
+
+| Módulo | Qué contiene | Depende de |
+|---|---|---|
+| `core` | dominio + aplicación (casos de uso y puertos) | nada, solo el JDK |
+| `backend` | adaptadores (HTTP, JDBC, PBKDF2) y raíz de composición | `core` |
+| `frontend` | aplicación web | nada (solo HTTP) |
+
+**Frase clave:** *"La regla de dependencia no es una convención: la impone el compilador. `core` no
+tiene JDBC ni Jackson en su `pom.xml`, así que si alguien importa una clase de infraestructura en el
+dominio, el proyecto no compila."* Lo que Maven no puede ver (que el dominio no use la capa de
+aplicación) lo comprueba `ArchitectureTest`.
 
 **Recorrido de un fichaje** (enséñalo abriendo los ficheros en este orden):
 
@@ -223,8 +233,12 @@ SRP e ISP) o eliminar los tipos de horario (rompería OCP y los requisitos).
   por persona y una transacción. Funciona con una instancia del backend; con varias haría falta un
   bloqueo en base de datos (README §14).
 - **¿Por qué H2 y no MySQL?** Arranca sin instalar nada. Cambiarla solo afecta a `infrastructure/persistence`.
-- **¿Cómo sabes que el dominio no depende de la infraestructura?** `ArchitectureTest` analiza los
-  `import` y falla si el dominio importa JDBC, HTTP, Jackson o la capa de aplicación.
+- **¿Cómo sabes que el dominio no depende de la infraestructura?** Porque está en el módulo `core`,
+  que no tiene esas dependencias: no compilaría. Además, `ArchitectureTest` comprueba que el dominio no
+  usa la capa de aplicación.
+- **¿Por qué tres módulos?** Cada uno tiene un motivo de cambio distinto (SRP a nivel de módulo):
+  reglas de negocio (`core`), tecnología (`backend`) y presentación (`frontend`). Se puede reemplazar el
+  backend o la web sin tocar el core.
 - **¿Qué pasa si un empleado manipula la web para fichar por otro?** Nada: el backend ignora el menú y
   responde 403. Lo cubre una prueba.
 - **Límites:**
