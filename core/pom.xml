@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>software.ulpgc</groupId>
+        <artifactId>control-presencia</artifactId>
+        <version>1.0.0</version>
+    </parent>
+
+    <artifactId>presencia-core</artifactId>
+    <name>Control de presencia - core (dominio y casos de uso)</name>
+    <description>Nucleo de la arquitectura hexagonal: modelo de dominio, reglas de computo, casos de
+        uso y puertos. Sin dependencias externas: no conoce HTTP, JSON ni la base de datos.</description>
+
+    <!-- Sin dependencias de produccion a proposito: la regla de dependencia de la arquitectura
+         hexagonal la impone Maven (este modulo no puede importar JDBC, HTTP ni Jackson). -->
+    <dependencies>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <!-- Publica Fixtures, MutableClock y Errors para las pruebas del backend. -->
+                        <goals><goal>test-jar</goal></goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

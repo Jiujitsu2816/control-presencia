@@ -70,7 +70,7 @@ public final class JdbcScheduleRepository implements ScheduleRepository {
         try {
             return json.readValue(rs.getString("definition"), ScheduleDocument.class).toDomain(rs.getString("id"));
         } catch (JsonProcessingException e) {
-            throw new PersistenceException("Definicion de horario corrupta: " + rs.getString("id"), e);
+            throw new IllegalStateException("Definicion de horario corrupta: " + rs.getString("id"), e);
         }
     }
 
@@ -78,7 +78,7 @@ public final class JdbcScheduleRepository implements ScheduleRepository {
         try {
             return json.writeValueAsString(document);
         } catch (JsonProcessingException e) {
-            throw new PersistenceException("No se pudo serializar el horario", e);
+            throw new IllegalStateException("No se pudo serializar el horario", e);
         }
     }
 }

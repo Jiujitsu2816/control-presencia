@@ -22,7 +22,7 @@ public final class JdbcAuditTrail implements AuditTrail {
         db.run(c -> {
             try (var st = c.prepareStatement("INSERT INTO audit_log "
                     + "(logged_at, actor, action, entity_type, entity_id, detail) VALUES (?, ?, ?, ?, ?, ?)")) {
-                Jdbc.setInstant(st, 1, clock.instant());
+                Database.setInstant(st, 1, clock.instant());
                 st.setString(2, actor);
                 st.setString(3, action);
                 st.setString(4, entityType);
@@ -41,7 +41,7 @@ public final class JdbcAuditTrail implements AuditTrail {
                 try (ResultSet rs = st.executeQuery()) {
                     List<AuditEntry> result = new ArrayList<>();
                     while (rs.next())
-                        result.add(new AuditEntry(rs.getLong("seq"), Jdbc.instant(rs, "logged_at"),
+                        result.add(new AuditEntry(rs.getLong("seq"), Database.instant(rs, "logged_at"),
                                 rs.getString("actor"), rs.getString("action"), rs.getString("entity_type"),
                                 rs.getString("entity_id"), rs.getString("detail")));
                     return result;

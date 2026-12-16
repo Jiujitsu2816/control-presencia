@@ -9,7 +9,7 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import software.ulpgc.presencia.domain.error.DomainException;
 import software.ulpgc.presencia.domain.error.ErrorCode;
-import software.ulpgc.presencia.infrastructure.http.dto.ErrorDto;
+import software.ulpgc.presencia.infrastructure.http.ApiDto.ErrorDto;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -130,9 +130,9 @@ public final class HttpApiServer implements AutoCloseable {
             case INVALID_DATA -> 400;
             case UNAUTHENTICATED, INVALID_CREDENTIALS -> 401;
             case FORBIDDEN -> 403;
-            case PERSON_NOT_FOUND, SCHEDULE_NOT_FOUND, INCIDENT_NOT_FOUND, ACCOUNT_NOT_FOUND, WORKPLACE_NOT_FOUND -> 404;
+            case PERSON_NOT_FOUND, SCHEDULE_NOT_FOUND, ACCOUNT_NOT_FOUND, WORKPLACE_NOT_FOUND -> 404;
             case PERSON_ALREADY_EXISTS, HOLIDAY_ALREADY_EXISTS, ASSIGNMENT_OVERLAP, DUPLICATE_CLOCK_EVENT,
-                 INCONSISTENT_CLOCK_EVENT, INCIDENT_ALREADY_JUSTIFIED, SETUP_ALREADY_DONE, ACCOUNT_ALREADY_EXISTS,
+                 INCONSISTENT_CLOCK_EVENT, SETUP_ALREADY_DONE, ACCOUNT_ALREADY_EXISTS,
                  WORKPLACE_ALREADY_EXISTS -> 409;
             case SCHEDULE_NOT_ASSIGNED, DATE_OUT_OF_PERIOD -> 422;
         };

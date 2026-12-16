@@ -8,6 +8,9 @@ correcciones) o de **empleado** (su horario, fichar entrada y salida y sus regis
 está dividida en **módulos frontend independientes**: registro de asistencia, consulta de presencia e
 incidencias, definición de horarios, y personal y centros.
 
+> Guía para la defensa oral (decisiones de arquitectura, guion de 20 minutos y preguntas probables):
+> [`docs/DEFENSA.md`](docs/DEFENSA.md).
+
 ## Índice
 
 1. [Objetivo](#1-objetivo)
@@ -35,7 +38,7 @@ trabajadas y desviación respecto a lo esperado.
 
 La dificultad está en el dominio: el sistema soporta **horario corrido** (oficina), **horario partido**
 (tienda o restaurante), **turnos rotatorios** y **guardias** (hospital, de presencia física o
-localizadas), además de festivos e incidencias justificadas.
+localizadas), además de festivos y centros de trabajo.
 
 ## 2. Dependencias y versión de JDK
 
@@ -64,6 +67,29 @@ El sistema son **dos procesos independientes**: el **backend** (API HTTP/JSON en
    (por ejemplo `EMP-001`) con un usuario y una clave inicial.
 3. Cierra sesión y entra con ese usuario: verás **Mi fichaje** (fichar, estado actual y mi horario) y
    **Mis registros**.
+
+### Si se olvida una clave
+
+- **Empleado** (o cualquier cuenta, si queda un responsable con acceso): en **Personal y centros →
+  Accesos a la aplicación**, escribir una clave nueva en su fila y pulsar **Cambiar**. Se cierran sus
+  sesiones abiertas.
+- **Responsable sin ningún otro responsable con acceso**: recuperación local, en el equipo donde está la
+  base de datos y **con el backend parado** (si está en marcha, la orden avisa de que la base de datos
+  está en uso). Desde la carpeta del proyecto:
+
+```bash
+java -jar backend/target/presencia-backend-app.jar --recuperar-acceso
+```
+
+  lista los usuarios existentes, y
+
+```bash
+java -jar backend/target/presencia-backend-app.jar --recuperar-acceso USUARIO
+```
+
+  asigna a esa cuenta una clave aleatoria nueva y la muestra una sola vez en la consola. El cambio queda
+  en la auditoría con el autor `recuperacion-local`. Solo puede hacerlo quien tiene acceso a los ficheros
+  de la base de datos, igual que la recuperación de un servidor real.
 
 ### Con IntelliJ IDEA
 
@@ -202,10 +228,10 @@ flowchart LR
         SEED["infrastructure.seed<br/>DemoData"]
     end
     subgraph APP["Aplicación"]
-        PIN["port.in<br/>AuthenticationUseCase, AccountAdministrationUseCase<br/>RegisterClockEventUseCase<br/>AttendanceQueryUseCase<br/>ScheduleAdministrationUseCase<br/>PersonAdministrationUseCase<br/>WorkplaceAdministrationUseCase<br/>JustifyIncidentUseCase"]
+        PIN["port.in<br/>AuthenticationUseCase, AccountAdministrationUseCase<br/>RegisterClockEventUseCase<br/>AttendanceQueryUseCase, AuditQueryUseCase<br/>ScheduleAdministrationUseCase<br/>PersonAdministrationUseCase<br/>WorkplaceAdministrationUseCase"]
         SEC["security<br/>Principal, AccessControl"]
         SVC["service<br/>*Service (casos de uso)"]
-        POUT["port.out<br/>PersonRepository, ScheduleRepository,<br/>AssignmentRepository, HolidayRepository,<br/>ClockEventRepository, JustificationRepository,<br/>WorkplaceRepository, UserAccountRepository,<br/>SessionRepository, PasswordHasher,<br/>AuditTrail, Transactions"]
+        POUT["port.out<br/>PersonRepository, ScheduleRepository,<br/>AssignmentRepository, HolidayRepository,<br/>ClockEventRepository,<br/>WorkplaceRepository, UserAccountRepository,<br/>SessionRepository, PasswordHasher,<br/>AuditTrail, Transactions"]
         PIN --> SVC --> POUT
     end
     subgraph DOM["Dominio (sin dependencias externas)"]
@@ -222,36 +248,48 @@ flowchart LR
     SECA -. implementa .-> POUT
 ```
 
-Reglas de dependencia (comprobadas por `ArchitectureTest`):
+El proyecto se divide en **tres módulos Maven** que materializan la arquitectura:
 
-- `domain` solo usa el JDK: no importa nada de `application`, `infrastructure`, Jackson, H2, JDBC ni HTTP.
-- `application` solo depende de `domain` y de sus propios puertos.
-- Los adaptadores HTTP y de persistencia no se conocen entre sí.
+| Módulo | Contenido | Depende de |
+|---|---|---|
+| `core` (`presencia-core`) | `domain` (modelo y reglas) y `application` (casos de uso, puertos, permisos) | **nada** (solo el JDK) |
+| `backend` (`presencia-backend`) | `infrastructure` (HTTP, JDBC/H2, PBKDF2, configuración, datos de ejemplo) y la raíz de composición `Backend` | `core`, Jackson, H2 |
+| `frontend` (`presencia-frontend`) | Aplicación web y su servidor estático | nada (habla con el backend por HTTP) |
+
+Reglas de dependencia:
+
+- **`core` no puede depender de la infraestructura: lo impone Maven**, porque el módulo no tiene
+  Jackson, H2 ni ningún adaptador como dependencia (un `import` de JDBC o Jackson no compila).
+- `domain` no importa `application` (`ArchitectureTest` en core) y el core solo usa el JDK.
+- Los adaptadores HTTP y de persistencia no se conocen entre sí (`AdapterIndependenceTest` en backend).
 - `Backend` es la **raíz de composición**: el único sitio que instancia implementaciones concretas.
 
 Los casos de uso se han probado también con **adaptadores en memoria**
-(`backend/src/test/.../support/InMemoryAdapters.java`), lo que demuestra que los puertos de salida son
+(`core/src/test/.../support/InMemoryAdapters.java`), lo que demuestra que los puertos de salida son
 sustituibles.
 
 ## 6. Estructura de la entrega y clases principales
 
 ```
 control-presencia/
-├── pom.xml                         POM padre (módulos backend y frontend; JDK 21)
+├── pom.xml                         POM padre (módulos core, backend y frontend; JDK 21)
 ├── mvnw, mvnw.cmd, .mvn/           Maven Wrapper (no hace falta instalar Maven)
 ├── .run/                           Configuraciones de ejecución de IntelliJ
-├── backend/                        presencia-backend (API HTTP/JSON, arquitectura hexagonal)
+├── core/                           presencia-core: núcleo hexagonal, sin dependencias externas
+│   └── src/main/java/software/ulpgc/presencia/
+│       ├── domain/                 Modelo y reglas (horarios, fichajes, evaluador...)
+│       └── application/
+│           ├── port/in/            Casos de uso (interfaces y comandos)
+│           ├── port/out/           Puertos de salida
+│           ├── security/           Principal (usuario autenticado) y AccessControl (permisos)
+│           └── service/            Implementación de los casos de uso
+├── backend/                        presencia-backend: adaptadores y servidor (depende de core)
 │   └── src/main/java/software/ulpgc/presencia/
 │       ├── BackendApplication.java Punto de entrada
 │       ├── Backend.java            Raíz de composición
-│       ├── domain/                 Modelo y reglas (sin dependencias)
-│       ├── application/
-│       │   ├── port/in/            Casos de uso (interfaces y comandos)
-│       │   ├── port/out/           Puertos de salida
-│       │   ├── security/           Principal (usuario autenticado) y AccessControl (permisos)
-│       │   └── service/            Implementación de los casos de uso
+│       ├── PasswordRecovery.java   Recuperación local de acceso
 │       └── infrastructure/
-│           ├── http/               Adaptador HTTP (servidor, rutas con permisos, DTO, errores)
+│           ├── http/               Adaptador HTTP (servidor, rutas con permisos, ApiDto, errores)
 │           ├── persistence/        Adaptador JDBC/H2
 │           ├── security/           PBKDF2 y sesiones
 │           ├── json/               Representación JSON de horarios
@@ -279,7 +317,6 @@ control-presencia/
 | `RegisterClockEventService` | Caso de uso fichar (cerrojo por persona, validación, auditoría) |
 | `AttendanceQueryService` | Presencia actual, informes, fichajes, incidencias y auditoría |
 | `ScheduleAdministrationService` | Alta de horarios, asignaciones (sin solapes) y festivos |
-| `IncidentJustificationService` | Justificación de incidencias (idea propia) |
 | `HttpApiServer`, `Router`, `ApiRoutes` | Adaptador HTTP y traducción de errores de dominio a códigos HTTP |
 | `Database`, `Jdbc*Repository`, `JdbcAuditTrail` | Persistencia JDBC con transacciones |
 | `AuthenticationService`, `AccountAdministrationService` | Inicio de sesión (tokens con caducidad), primer responsable, cuentas y cambio de clave |
@@ -307,7 +344,7 @@ classDiagram
     class ClockEvent { personId; type ENTRY|EXIT; occurredAt; recordedAt; source; note; workplaceId }
     class Workplace { id; name; address }
     class UserAccount { username; role ADMIN|EMPLOYEE; personId; passwordHash }
-    class Incident { key; type; date; minutes; justification }
+    class Incident { personId; date; type; periodLabel; minutes; description }
     class Holiday { date; description }
     Schedule <|-- ContinuousSchedule
     Schedule <|-- SplitSchedule
@@ -325,8 +362,7 @@ classDiagram
 ```
 
 Las **incidencias se calculan** (no se guardan) a partir de fichajes, horario, festivos y la hora
-actual; así nunca quedan desfasadas si se corrige un fichaje. Su clave estable
-(`persona|fecha|tipo|hora`, p. ej. `EMP-002|2026-11-16|LATE_ARRIVAL|08:00`) permite guardar su justificación.
+actual; así nunca quedan desfasadas si se corrige un fichaje.
 
 **Tablas** (`schema.sql`)
 
@@ -339,7 +375,6 @@ actual; así nunca quedan desfasadas si se corrige un fichaje. Su clave estable
 | `clock_event` | person_id, event_type, occurred_at, recorded_at, source, note, workplace_id — **solo se inserta** |
 | `workplace` | id, name, address (centros de trabajo) |
 | `user_account` | username, role (ADMIN/EMPLOYEE), person_id, password_hash (PBKDF2), created_at |
-| `incident_justification` | incident_key, person_id, reason, justified_by, justified_at |
 | `audit_log` | logged_at, actor, action, entity_type, entity_id, detail — cada modificación |
 
 Los instantes se guardan en UTC (`TIMESTAMP WITH TIME ZONE`) y se devuelven en la zona configurada.
@@ -414,7 +449,9 @@ Encapsuladas en `ClockingPolicy` (al fichar) y `AttendanceEvaluator` (al consult
 4. Una **entrada** exige un horario vigente ese día: sin ninguna asignación → `SCHEDULE_NOT_ASSIGNED`;
    con asignaciones, pero ninguna cubre la fecha → `DATE_OUT_OF_PERIOD`. La salida no lo exige (cierra
    la entrada abierta, aunque sea de un turno de noche).
-5. Se puede indicar la hora del fichaje (corrección de un olvido, origen `ADMIN`); queda guardada
+5. El **origen** no lo elige nadie: lo decide el sistema según quién ficha (empleado → `WEB`,
+   responsable fichando por otra persona → `ADMIN`, datos iniciales → `IMPORT`).
+6. Solo un responsable puede indicar la hora del fichaje (corrección de un olvido); queda guardada
    también la hora real de registro (`recordedAt`) y se audita.
 
 **Al evaluar**
@@ -429,7 +466,7 @@ Encapsuladas en `ClockingPolicy` (al fichar) y `AttendanceEvaluator` (al consult
    - **Fuera de horario**: sesión que no corresponde a ningún periodo (informativo).
 3. Las horas trabajadas solo cuentan sesiones **cerradas**; la desviación (trabajado − esperado) solo se
    calcula para días terminados.
-4. Estado diario (el más grave): Ausente > Salida pendiente > Retraso > Salida anticipada > Justificado
+4. Estado diario (el más grave): Ausente > Salida pendiente > Retraso > Salida anticipada
    > En curso / Pendiente / Cumplido / Descanso / Festivo / Sin horario.
 5. Asignaciones: la individual prevalece sobre la del equipo; las de un mismo destino no se solapan.
 
@@ -467,18 +504,17 @@ cualquiera; **Responsable** = solo perfil ADMIN.
 | POST | `/api/assignments` | Responsable | `{"scheduleId","personId" o "team","validFrom","validTo"?,"workplaceId"?}` | 201 |
 | GET | `/api/holidays` | Sesión | — | `[{"date","description"}]` |
 | POST | `/api/holidays` | Responsable | `{"date","description"}` | 201 |
-| POST | `/api/clock-events` | Propio | `{"personId"?,"type":"ENTRY"\|"EXIT","source"?,"timestamp"?,"note"?}` | 201 `{"event","presence"}` |
+| POST | `/api/clock-events` | Propio | `{"personId"?,"type":"ENTRY"\|"EXIT","timestamp"?,"note"?}` | 201 `{"event","presence"}` |
 | GET | `/api/clock-events` | Propio | `?personId=&from=&to=` | `[ClockEvent]` (con `workplaceId`) |
 | GET | `/api/presence` | Responsable | — | `[Presence]` (con `workplace`) |
 | GET | `/api/presence/{personId}` | Propio | — | `Presence` |
 | GET | `/api/reports/daily` | Propio | `?personId=&from=&to=` (máx. 366 días) | `Report` con totales y días |
 | GET | `/api/incidents` | Propio | `?personId=&from=&to=&type=` | `[Incident]` |
-| POST | `/api/incidents/justifications` | Responsable | `{"incidentKey","reason"}` | 201 |
 | GET | `/api/audit` | Responsable | `?limit=` (1–500) | `[AuditEntry]` |
 
-Reglas del fichaje de un **empleado**: siempre sobre sí mismo, origen `WEB` (por defecto) o `KIOSK` y con
-la hora del servidor; indicar `timestamp` u origen `ADMIN` devuelve `403`. El **responsable** puede fichar
-para cualquier persona y con hora indicada (corrección de olvidos, origen `ADMIN`).
+Reglas del fichaje: el **empleado** ficha siempre sobre sí mismo y con la hora del servidor (indicar
+`timestamp` devuelve `403`); el **responsable** puede fichar por cualquier persona y con hora indicada. El
+origen no se envía: el servidor guarda `WEB` para el empleado y `ADMIN` para el responsable.
 
 Ejemplo de fichaje y su respuesta:
 
@@ -506,7 +542,7 @@ Un día del informe (`GET /api/reports/daily`) contiene `date`, `scheduleName`, 
 
 Estados de presencia (`status`): `PRESENT`, `PRESENT_OUT_OF_SCHEDULE`, `CHECKOUT_PENDING`, `ABSENT`,
 `EXPECTED`, `ON_CALL`, `OFF_DUTY`, `NO_SCHEDULE`. Estados diarios: `NO_SCHEDULE`, `HOLIDAY`, `REST`,
-`PENDING`, `IN_PROGRESS`, `COMPLETED`, `EXTRA_WORK`, `JUSTIFIED`, `EARLY_DEPARTURE`, `LATE`,
+`PENDING`, `IN_PROGRESS`, `COMPLETED`, `EXTRA_WORK`, `EARLY_DEPARTURE`, `LATE`,
 `CHECKOUT_PENDING`, `ABSENT`. Tipos de incidencia: `ABSENCE`, `LATE_ARRIVAL`, `EARLY_DEPARTURE`,
 `MISSING_CHECKOUT`, `UNSCHEDULED_WORK`.
 
@@ -524,11 +560,11 @@ Todos los errores tienen el mismo cuerpo:
 | 401 | `UNAUTHENTICATED` | Sin token, token inventado, sesión caducada o cerrada |
 | 401 | `INVALID_CREDENTIALS` | Usuario o clave incorrectos (mismo mensaje exista o no el usuario) |
 | 403 | `FORBIDDEN` | Un empleado intenta ver o fichar datos de otra persona, indicar la hora o usar una operación de responsable |
-| 404 | `PERSON_NOT_FOUND`, `SCHEDULE_NOT_FOUND`, `INCIDENT_NOT_FOUND`, `ACCOUNT_NOT_FOUND`, `WORKPLACE_NOT_FOUND`, `NOT_FOUND` | Recurso o ruta inexistente |
+| 404 | `PERSON_NOT_FOUND`, `SCHEDULE_NOT_FOUND`, `ACCOUNT_NOT_FOUND`, `WORKPLACE_NOT_FOUND`, `NOT_FOUND` | Recurso o ruta inexistente |
 | 405 | `METHOD_NOT_ALLOWED` | Método no admitido en la ruta |
 | 409 | `DUPLICATE_CLOCK_EVENT` | Entrada con otra entrada abierta |
 | 409 | `INCONSISTENT_CLOCK_EVENT` | Salida sin entrada previa, o fichaje anterior al último |
-| 409 | `PERSON_ALREADY_EXISTS`, `HOLIDAY_ALREADY_EXISTS`, `ASSIGNMENT_OVERLAP`, `INCIDENT_ALREADY_JUSTIFIED`, `ACCOUNT_ALREADY_EXISTS`, `WORKPLACE_ALREADY_EXISTS` | Conflictos de alta (una persona solo tiene una cuenta) |
+| 409 | `PERSON_ALREADY_EXISTS`, `HOLIDAY_ALREADY_EXISTS`, `ASSIGNMENT_OVERLAP`, `ACCOUNT_ALREADY_EXISTS`, `WORKPLACE_ALREADY_EXISTS` | Conflictos de alta (una persona solo tiene una cuenta) |
 | 409 | `SETUP_ALREADY_DONE` | Se intenta crear el primer responsable cuando ya existe |
 | 413 | `PAYLOAD_TOO_LARGE` | Cuerpo de más de 64 KB |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | `POST` sin `application/json` |
@@ -547,11 +583,6 @@ es una ayuda) y las claves se guardan con PBKDF2; no hay credenciales en el repo
 **Centros de trabajo.** Cada asignación de horario indica en qué edificio o sede se cumple, y cada
 fichaje guarda el centro de la asignación vigente (la salida, el de su entrada). La presencia actual
 muestra dónde está cada persona.
-
-**Incidencias justificadas.** Desde *Consulta → Incidencias* el responsable justifica una ausencia, un
-retraso o una salida (cita médica, formación...). La justificación guarda motivo, autor y fecha, queda
-auditada, no se puede repetir, y el día pasa a *Justificado* sin perder la incidencia original. Los
-fichajes no se modifican (son de solo añadir), lo que mantiene la trazabilidad.
 
 **Calendario de festivos con reglas por tipo de horario.** Un festivo anula los periodos de los horarios
 corridos y partidos, pero **no** los turnos ni las guardias (cobertura continua del hospital): es una
@@ -596,7 +627,7 @@ Informe por persona y periodo: esperado, trabajado, desviación e incidencias de
 
 ![Informe por persona y periodo](docs/capturas/consulta-informe.png)
 
-Incidencias, con una justificada desde la propia tabla.
+Incidencias calculadas de todas las personas, filtrables por persona, periodo y tipo.
 
 ![Incidencias](docs/capturas/consulta-incidencias.png)
 
@@ -632,11 +663,12 @@ Fichaje en nombre de una persona sin horario: rechazado con `SCHEDULE_NOT_ASSIGN
 |---|---|
 | `ScheduleTypesTest` (7) | Periodos de cada tipo de horario, ciclos antes de su inicio, validaciones (tramos sin pausa, solapes de turnos, tolerancia) |
 | `ClockingPolicyTest` (4) | Entrada duplicada, salida sin entrada, orden cronológico y fichajes futuros |
-| `AttendanceEvaluatorTest` (20) | Puntualidad, retraso, salida anticipada, ausencia, salida pendiente, festivos, trabajo extra, horario partido por tramos, turno de noche que cruza la medianoche, guardias física y localizada, justificaciones, estados de presencia |
-| `UseCasesTest` (9) | Casos de uso con **adaptadores en memoria**: flujo completo, errores de fichaje, prioridad persona/equipo, solapes, festivos, justificación única y auditoría |
+| `AttendanceEvaluatorTest` (19) | Puntualidad, retraso, salida anticipada, ausencia, salida pendiente, festivos, trabajo extra, horario partido por tramos, turno de noche que cruza la medianoche, guardias física y localizada, estados de presencia |
+| `UseCasesTest` (8) | Casos de uso con **adaptadores en memoria**: flujo completo, errores de fichaje, prioridad persona/equipo, solapes, festivos y auditoría |
+| `PasswordRecoveryTest` (2) | Recuperación local del acceso del responsable: lista de cuentas, clave nueva válida, la antigua deja de valer y queda auditado |
 | `SecurityUseCasesTest` (5) | Primer responsable una sola vez, inicio de sesión, caducidad y cierre de sesión, cuentas (una por persona) y cambio de clave que cierra sesiones, reglas de `AccessControl` |
 | `HttpApiIntegrationTest` (8) | Backend real (HTTP + H2): flujo de fichaje y consulta, **todos los códigos de error**, los 4 tipos de horario, **persistencia tras reiniciar**, datos iniciales, CORS, **401/403** y que un **empleado solo accede a sus datos** (y ficha con su centro) |
-| `ArchitectureTest` (3) | Reglas de dependencia de la arquitectura hexagonal |
+| `ArchitectureTest` (2, core) y `AdapterIndependenceTest` (1, backend) | Reglas de dependencia: el dominio no usa la aplicación, el core solo usa el JDK y los adaptadores no se conocen |
 | `Pbkdf2PasswordHasherTest` (2) | Sal aleatoria, verificación y hashes mal formados |
 | `FrontendServerTest` (3) | Se sirven el inicio de sesión, la aplicación y los cuatro módulos; `/config.js`; redirecciones y rutas no válidas |
 
@@ -652,7 +684,7 @@ node docs/e2e/recorrido.cjs docs/capturas
 Comprueba, en un navegador real: creación del responsable y su menú de cuatro módulos; alta del acceso de
 EMP-001 y rechazo de una clave corta; credencial errónea rechazada; menú del empleado (solo *Mi fichaje* y
 *Mis registros*); fichaje de entrada y entrada duplicada rechazada; que el empleado no puede abrir el
-módulo de horarios; presencia con centros, informe, justificación de una incidencia, auditoría; alta de
+módulo de horarios; presencia con centros, informe, incidencias, auditoría; alta de
 turnos rotatorios y rechazo de una guardia sin fechas; fichaje de una persona sin horario rechazado; y
 que no hay errores de JavaScript. También se revisó la vista móvil (sin scroll horizontal).
 
@@ -688,7 +720,7 @@ curl -s localhost:8080/api/presence/EMP-002 -H 'Authorization: Bearer TOKEN'
 
 - **Seguridad**: inicio de sesión con usuario y clave (PBKDF2) y tokens aleatorios con caducidad, pero
   sin HTTPS (en local), sin límite de intentos fallidos ni recuperación de clave por correo (la clave la
-  cambia un responsable). Las sesiones están en memoria: al reiniciar el backend hay que volver a entrar.
+  cambia un responsable o, para el último responsable, la recuperación local `--recuperar-acceso`). Las sesiones están en memoria: al reiniciar el backend hay que volver a entrar.
   El backend escucha por defecto solo en `localhost`; para usarlo desde móviles de la red habría que
   cambiar `presencia.http.host` y `presencia.frontend.host` y, en un despliegue real, poner HTTPS delante.
   CORS está abierto (`*`), lo que es aceptable porque la autenticación va en una cabecera y no en cookies.
@@ -701,7 +733,7 @@ curl -s localhost:8080/api/presence/EMP-002 -H 'Authorization: Bearer TOKEN'
   Los tramos de horarios corridos y partidos no cruzan la medianoche (para eso están turnos y guardias).
   Las guardias tienen como máximo 24 h. Los festivos son comunes a todos los centros.
 - **Incidencias**: se recalculan en cada consulta; si se cambian asignaciones pasadas, las incidencias
-  de esos días cambian (los fichajes y las justificaciones no). Una justificación no se puede deshacer.
+  de esos días cambian (los fichajes no). No hay justificación de incidencias.
 - **Modificación de datos**: no hay edición ni borrado de horarios, asignaciones, personas, centros o
   cuentas (solo altas y cambio de clave), ni anulación de fichajes más allá de añadir uno nuevo con hora
   indicada; un fichaje no puede ser anterior al último registrado.

@@ -1,7 +1,7 @@
 package software.ulpgc.presencia.infrastructure.security;
 
 import software.ulpgc.presencia.application.port.out.SessionRepository;
-import software.ulpgc.presencia.application.security.Session;
+import software.ulpgc.presencia.application.port.out.SessionRepository.Session;
 
 import java.util.Map;
 import java.util.Optional;

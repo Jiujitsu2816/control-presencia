@@ -24,8 +24,8 @@ public final class JdbcAssignmentRepository implements AssignmentRepository {
                 st.setString(2, a.scheduleId());
                 st.setString(3, a.targetType().name());
                 st.setString(4, a.targetId());
-                Jdbc.setDate(st, 5, a.validFrom());
-                Jdbc.setDate(st, 6, a.validTo());
+                Database.setDate(st, 5, a.validFrom());
+                Database.setDate(st, 6, a.validTo());
                 st.setString(7, a.workplaceId());
                 return st.executeUpdate();
             }
@@ -41,7 +41,7 @@ public final class JdbcAssignmentRepository implements AssignmentRepository {
                 while (rs.next())
                     result.add(new ScheduleAssignment(rs.getString("id"), rs.getString("schedule_id"),
                             TargetType.valueOf(rs.getString("target_type")), rs.getString("target_id"),
-                            Jdbc.date(rs, "valid_from"), Jdbc.date(rs, "valid_to"),
+                            Database.date(rs, "valid_from"), Database.date(rs, "valid_to"),
                             rs.getString("workplace_id")));
                 return result;
             }

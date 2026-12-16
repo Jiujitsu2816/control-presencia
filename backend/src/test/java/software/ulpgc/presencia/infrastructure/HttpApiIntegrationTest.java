@@ -106,14 +106,14 @@ class HttpApiIntegrationTest {
                 + "\",\"personId\":\"EMP-1\",\"validFrom\":\"2026-11-01\"}").status());
 
         clock.set(at(MONDAY, 8, 25));
-        Reply in = post("/api/clock-events", "{\"personId\":\"EMP-1\",\"type\":\"ENTRY\",\"source\":\"KIOSK\"}");
+        Reply in = post("/api/clock-events", "{\"personId\":\"EMP-1\",\"type\":\"ENTRY\"}");
         assertEquals(201, in.status());
         assertEquals("PRESENT", in.body().at("/presence/status").asText());
         assertEquals("LATE", in.body().at("/presence/todayStatus").asText());
 
         clock.set(at(MONDAY, 15, 0));
         assertEquals(201, post("/api/clock-events",
-                "{\"personId\":\"EMP-1\",\"type\":\"EXIT\",\"source\":\"WEB\",\"note\":\"fin\"}").status());
+                "{\"personId\":\"EMP-1\",\"type\":\"EXIT\",\"note\":\"fin\"}").status());
 
         clock.set(at(MONDAY, 18, 0));
         Reply report = get("/api/reports/daily?personId=EMP-1&from=2026-11-16&to=2026-11-16");
@@ -125,23 +125,22 @@ class HttpApiIntegrationTest {
         Reply events = get("/api/clock-events?personId=EMP-1&from=2026-11-16&to=2026-11-16");
         assertEquals(2, events.body().size());
         assertEquals("2026-11-16T08:25:00Z", events.body().get(0).get("occurredAt").asText());
+        assertEquals("ADMIN", events.body().get(0).get("source").asText(), "el origen lo decide el servidor");
 
         Reply incidents = get("/api/incidents?from=2026-11-16&to=2026-11-16&type=LATE_ARRIVAL");
-        String key = incidents.body().get(0).get("key").asText();
-        assertEquals(201, post("/api/incidents/justifications",
-                "{\"incidentKey\":\"" + key + "\",\"reason\":\"Atasco justificado\"}").status());
-        assertTrue(get("/api/incidents?from=2026-11-16&to=2026-11-16").body().get(0).get("justified").asBoolean());
+        assertEquals("EMP-1", incidents.body().get(0).get("personId").asText());
+        assertEquals(25, incidents.body().get(0).get("minutes").asInt());
         assertEquals("admin", get("/api/audit?limit=1").body().get(0).get("actor").asText());
     }
 
     @Test
     void contractErrors() throws Exception {
         post("/api/people", "{\"id\":\"EMP-1\",\"displayName\":\"Persona Uno\"}");
-        assertError(post("/api/clock-events", "{\"personId\":\"X\",\"type\":\"ENTRY\",\"source\":\"KIOSK\"}"),
+        assertError(post("/api/clock-events", "{\"personId\":\"X\",\"type\":\"ENTRY\"}"),
                 404, "PERSON_NOT_FOUND");
-        assertError(post("/api/clock-events", "{\"personId\":\"EMP-1\",\"type\":\"ENTRY\",\"source\":\"KIOSK\"}"),
+        assertError(post("/api/clock-events", "{\"personId\":\"EMP-1\",\"type\":\"ENTRY\"}"),
                 422, "SCHEDULE_NOT_ASSIGNED");
-        assertError(post("/api/clock-events", "{\"personId\":\"EMP-1\",\"type\":\"EXIT\",\"source\":\"KIOSK\"}"),
+        assertError(post("/api/clock-events", "{\"personId\":\"EMP-1\",\"type\":\"EXIT\"}"),
                 409, "INCONSISTENT_CLOCK_EVENT");
         assertError(post("/api/clock-events", "{\"personId\":\"EMP-1\"}"), 400, "INVALID_DATA");
         assertError(post("/api/clock-events", "{\"personId\":\"EMP-1\",\"type\":\"OTRO\"}"), 400, "INVALID_DATA");
@@ -161,13 +160,13 @@ class HttpApiIntegrationTest {
                 + "\"validFrom\":\"2026-11-05\"}"), 409, "ASSIGNMENT_OVERLAP");
         assertError(post("/api/assignments", "{\"scheduleId\":\"" + office + "\",\"personId\":\"EMP-1\","
                 + "\"team\":\"x\",\"validFrom\":\"2026-11-05\"}"), 400, "INVALID_DATA");
-        assertError(post("/api/clock-events", "{\"personId\":\"EMP-1\",\"type\":\"ENTRY\",\"source\":\"KIOSK\"}"),
+        assertError(post("/api/clock-events", "{\"personId\":\"EMP-1\",\"type\":\"ENTRY\"}"),
                 422, "DATE_OUT_OF_PERIOD");
 
         post("/api/assignments", "{\"scheduleId\":\"" + office + "\",\"personId\":\"EMP-1\",\"validFrom\":\"2026-11-11\"}");
         clock.set(at(MONDAY, 8, 0));
-        assertEquals(201, post("/api/clock-events", "{\"personId\":\"EMP-1\",\"type\":\"ENTRY\",\"source\":\"KIOSK\"}").status());
-        assertError(post("/api/clock-events", "{\"personId\":\"EMP-1\",\"type\":\"ENTRY\",\"source\":\"KIOSK\"}"),
+        assertEquals(201, post("/api/clock-events", "{\"personId\":\"EMP-1\",\"type\":\"ENTRY\"}").status());
+        assertError(post("/api/clock-events", "{\"personId\":\"EMP-1\",\"type\":\"ENTRY\"}"),
                 409, "DUPLICATE_CLOCK_EVENT");
     }
 
@@ -215,7 +214,7 @@ class HttpApiIntegrationTest {
         post("/api/people", "{\"id\":\"EMP-1\",\"displayName\":\"Persona Uno\"}");
         post("/api/assignments", "{\"scheduleId\":\"" + createOffice() + "\",\"personId\":\"EMP-1\",\"validFrom\":\"2026-11-01\"}");
         clock.set(at(MONDAY, 8, 0));
-        post("/api/clock-events", "{\"personId\":\"EMP-1\",\"type\":\"ENTRY\",\"source\":\"KIOSK\"}");
+        post("/api/clock-events", "{\"personId\":\"EMP-1\",\"type\":\"ENTRY\"}");
 
         backend.close();
         clock.advance(Duration.ofHours(1));
@@ -224,7 +223,7 @@ class HttpApiIntegrationTest {
         assertEquals(1, get("/api/clock-events?personId=EMP-1&from=2026-11-16").body().size());
         assertEquals("PRESENT", get("/api/presence/EMP-1").body().get("status").asText());
         assertEquals(5, get("/api/audit").body().size(), "alta de la cuenta, persona, horario, asignacion y fichaje");
-        assertError(post("/api/clock-events", "{\"personId\":\"EMP-1\",\"type\":\"ENTRY\",\"source\":\"KIOSK\"}"),
+        assertError(post("/api/clock-events", "{\"personId\":\"EMP-1\",\"type\":\"ENTRY\"}"),
                 409, "DUPLICATE_CLOCK_EVENT");
     }
 
@@ -298,7 +297,6 @@ class HttpApiIntegrationTest {
         assertError(post("/api/clock-events", "{\"personId\":\"EMP-2\",\"type\":\"ENTRY\"}"), 403, "FORBIDDEN");
         assertError(post("/api/clock-events", "{\"type\":\"EXIT\",\"timestamp\":\"2026-11-16T07:00:00Z\"}"),
                 403, "FORBIDDEN");
-        assertError(post("/api/clock-events", "{\"type\":\"EXIT\",\"source\":\"ADMIN\"}"), 403, "FORBIDDEN");
         assertEquals(1, get("/api/clock-events?from=2026-11-16").body().size());
         assertError(get("/api/clock-events?personId=EMP-2&from=2026-11-16"), 403, "FORBIDDEN");
         assertEquals("PRESENT", get("/api/presence/EMP-1").body().get("status").asText());
