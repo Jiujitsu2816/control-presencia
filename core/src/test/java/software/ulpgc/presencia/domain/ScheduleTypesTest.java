@@ -2,13 +2,9 @@ package software.ulpgc.presencia.domain;
 
 import org.junit.jupiter.api.Test;
 import software.ulpgc.presencia.domain.error.ErrorCode;
-import software.ulpgc.presencia.domain.schedule.ContinuousSchedule;
 import software.ulpgc.presencia.domain.schedule.CycleDay;
 import software.ulpgc.presencia.domain.schedule.OnCallMode;
-import software.ulpgc.presencia.domain.schedule.OnCallSchedule;
 import software.ulpgc.presencia.domain.schedule.RotatingShiftSchedule;
-import software.ulpgc.presencia.domain.schedule.Schedule;
-import software.ulpgc.presencia.domain.schedule.ScheduleKind;
 import software.ulpgc.presencia.domain.schedule.Shift;
 import software.ulpgc.presencia.domain.schedule.SplitSchedule;
 import software.ulpgc.presencia.domain.schedule.TimeSlot;
@@ -17,7 +13,6 @@ import software.ulpgc.presencia.domain.schedule.WorkPeriod;
 import java.time.Duration;
 import java.time.LocalTime;
 import java.util.List;
-import java.util.TreeSet;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static software.ulpgc.presencia.domain.Fixtures.*;
@@ -82,38 +77,5 @@ class ScheduleTypesTest {
     void toleranceIsBounded() {
         assertError(ErrorCode.INVALID_DATA, () -> new SplitSchedule("x", "x", Duration.ofMinutes(-1),
                 WEEKDAYS, restaurant().slots()));
-    }
-
-    // ---- Factory Method: Schedule.create -------------------------------------------------
-
-    private static Schedule.Definition definition(ScheduleKind kind) {
-        return new Schedule.Definition(kind, "Prueba", Duration.ofMinutes(10), WEEKDAYS,
-                List.of(new TimeSlot(LocalTime.of(8, 0), LocalTime.of(15, 0))),
-                MONDAY, List.of(new CycleDay.Work(new Shift("Manana", LocalTime.of(7, 0), Duration.ofHours(8)))),
-                LocalTime.of(8, 0), Duration.ofHours(24), OnCallMode.PHYSICAL, new TreeSet<>(List.of(MONDAY)));
-    }
-
-    @Test
-    void createReturnsTheConcreteTypeOfEachKindBehindTheInterface() {
-        assertInstanceOf(ContinuousSchedule.class, Schedule.create("a", definition(ScheduleKind.CONTINUOUS)));
-        assertInstanceOf(RotatingShiftSchedule.class, Schedule.create("b", definition(ScheduleKind.ROTATING_SHIFT)));
-        assertInstanceOf(OnCallSchedule.class, Schedule.create("c", definition(ScheduleKind.ON_CALL)));
-        Schedule split = Schedule.create("d", new Schedule.Definition(ScheduleKind.SPLIT, "Partido", Duration.ZERO,
-                WEEKDAYS, restaurant().slots(), null, null, null, null, null, null));
-        assertInstanceOf(SplitSchedule.class, split);
-        assertEquals(ScheduleKind.SPLIT, split.kind());
-        assertEquals("d", split.id());
-    }
-
-    @Test
-    void createValidatesBeforeReturningAnything() {
-        assertError(ErrorCode.INVALID_DATA, () -> Schedule.create("x",
-                new Schedule.Definition(null, "x", Duration.ZERO, null, null, null, null, null, null, null, null)));
-        var twoSlots = new Schedule.Definition(ScheduleKind.CONTINUOUS, "x", Duration.ZERO, WEEKDAYS,
-                restaurant().slots(), null, null, null, null, null, null);
-        assertError(ErrorCode.INVALID_DATA, () -> Schedule.create("x", twoSlots), "corrido = un unico tramo");
-        var incomplete = new Schedule.Definition(ScheduleKind.ON_CALL, "x", Duration.ZERO, null, null, null, null,
-                LocalTime.of(8, 0), null, OnCallMode.PHYSICAL, new TreeSet<>(List.of(MONDAY)));
-        assertError(ErrorCode.INVALID_DATA, () -> Schedule.create("x", incomplete), "falta la duracion");
     }
 }

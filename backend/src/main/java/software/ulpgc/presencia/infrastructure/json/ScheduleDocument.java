@@ -42,27 +42,35 @@ public record ScheduleDocument(String id, String name, ScheduleKind kind, Intege
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record CycleEntry(Boolean rest, String label, LocalTime start, Integer durationMinutes) { }
 
-    /**
-     * Traduce el JSON a una definicion neutra y delega la creacion en la fabrica del core
-     * ({@link Schedule#create}). Aqui solo se interpreta el formato; los campos que no
-     * corresponden al tipo llegan como null y los valida el constructor de cada horario.
-     */
     public Schedule toDomain(String scheduleId) {
-        return Schedule.create(scheduleId, new Schedule.Definition(kind, name,
-                Duration.ofMinutes(toleranceMinutes == null ? 0 : toleranceMinutes),
-                parseDays(), parseSlots(), cycleStart, parseCycle(), start,
-                durationMinutes == null ? null : Duration.ofMinutes(durationMinutes), mode, parseDates()));
+        Require.present(kind, "kind");
+        Duration tolerance = Duration.ofMinutes(toleranceMinutes == null ? 0 : toleranceMinutes);
+        return switch (kind) {
+            case CONTINUOUS -> {
+                List<TimeSlot> parsed = parseSlots();
+                Require.that(parsed.size() == 1, "Un horario corrido tiene exactamente un tramo");
+                yield new ContinuousSchedule(scheduleId, name, tolerance, parseDays(), parsed.getFirst());
+            }
+            case SPLIT -> new SplitSchedule(scheduleId, name, tolerance, parseDays(), parseSlots());
+            case ROTATING_SHIFT -> new RotatingShiftSchedule(scheduleId, name, tolerance, cycleStart, parseCycle());
+            case ON_CALL -> {
+                Require.present(durationMinutes, "durationMinutes");
+                Require.present(dates, "dates");
+                yield new OnCallSchedule(scheduleId, name, tolerance, start, Duration.ofMinutes(durationMinutes),
+                        mode, new TreeSet<>(dates.stream().filter(Objects::nonNull).toList()));
+            }
+        };
     }
 
     private EnumSet<DayOfWeek> parseDays() {
-        if (workDays == null) return null;
+        Require.present(workDays, "workDays");
         Require.that(!workDays.isEmpty() && workDays.stream().allMatch(Objects::nonNull),
                 "Indica al menos un dia laborable");
         return EnumSet.copyOf(workDays);
     }
 
     private List<TimeSlot> parseSlots() {
-        if (slots == null) return null;
+        Require.present(slots, "slots");
         return slots.stream().map(s -> {
             Require.present(s, "slots");
             return new TimeSlot(s.start(), s.end());
@@ -70,7 +78,7 @@ public record ScheduleDocument(String id, String name, ScheduleKind kind, Intege
     }
 
     private List<CycleDay> parseCycle() {
-        if (cycle == null) return null;
+        Require.present(cycle, "cycle");
         return cycle.stream().map(entry -> {
             Require.present(entry, "cycle");
             if (Boolean.TRUE.equals(entry.rest())) return (CycleDay) new CycleDay.Rest();
@@ -78,10 +86,6 @@ public record ScheduleDocument(String id, String name, ScheduleKind kind, Intege
             return new CycleDay.Work(new Shift(entry.label(), entry.start(),
                     Duration.ofMinutes(entry.durationMinutes())));
         }).toList();
-    }
-
-    private TreeSet<LocalDate> parseDates() {
-        return dates == null ? null : new TreeSet<>(dates.stream().filter(Objects::nonNull).toList());
     }
 
     public static ScheduleDocument from(Schedule schedule) {
