@@ -114,11 +114,33 @@ public sealed interface Schedule
 - **Polimorfismo + OCP:** añadir un tipo nuevo es añadir una clase, sin modificar el evaluador.
 - **LSP:** cualquier `Schedule` se puede usar donde se espera un `Schedule`; todas cumplen el mismo contrato.
 - **`sealed`** (Java 17+): limita las implementaciones a las cuatro conocidas, y el `switch` con
-  *pattern matching* de `ScheduleDocument.from` obliga al compilador a cubrirlas todas.
+  *pattern matching* (`ScheduleDocument.from` y `Schedule.create`) obliga al compilador a cubrirlas todas.
 - **Festivos (las "excepciones" de la rúbrica):** `exemptOnHolidays()` devuelve `true` en oficina y
   tienda y `false` en turnos y guardias (el hospital no cierra). Es polimorfismo, no un `if` por tipo.
 
-Dónde: `domain/schedule/` (una clase por tipo), `infrastructure/json/ScheduleDocument` (conversión a JSON).
+**Factory Method (en el core).** Crear un horario es decidir entre cuatro clases. Esa decisión vive en
+un único sitio, `Schedule.create(id, definición)`, dentro del módulo `core`:
+
+```java
+static Schedule create(String id, Definition d) {          // Definition = datos neutros, sin JSON
+    return switch (d.kind()) {
+        case CONTINUOUS     -> new ContinuousSchedule(id, ...);
+        case SPLIT          -> new SplitSchedule(id, ...);
+        case ROTATING_SHIFT -> new RotatingShiftSchedule(id, ...);
+        case ON_CALL        -> new OnCallSchedule(id, ...);
+    };
+}
+```
+
+- **Encapsula la creación y devuelve subtipos:** el cliente pide un `Schedule` y no sabe qué clase hay detrás.
+- **Valida:** cada constructor comprueba las reglas de su tipo; nunca sale un horario inválido.
+- **Reparto de responsabilidades:** `ScheduleDocument` (backend, depende de Jackson) solo traduce el JSON a
+  una `Schedule.Definition`; qué subtipo crear lo decide el core. Se prueba en el core sin JSON ni HTTP
+  (`ScheduleTypesTest.createReturnsTheConcreteTypeOfEachKindBehindTheInterface`).
+- **OCP:** un tipo nuevo exige un caso más en este `switch` (el compilador lo obliga por ser `sealed`).
+
+Dónde: `core/.../domain/schedule/` (una clase por tipo y la fábrica en `Schedule`) y
+`backend/.../infrastructure/json/ScheduleDocument` (conversión a JSON).
 
 ## 5. Decisión 4 — Reglas en el dominio y diseño por contrato (2 min)
 
@@ -181,7 +203,7 @@ Dónde: `domain/schedule/` (una clase por tipo), `infrastructure/json/ScheduleDo
 | Interfaz como contrato (abstracción) | Puertos de entrada y salida | `application/port/in`, `port/out` |
 | Polimorfismo | Cuatro horarios detrás de `Schedule` | `domain/schedule` |
 | Adapter | Repositorios JDBC, API HTTP, cliente JS | `infrastructure/*`, `api-client.js` |
-| Factory Method (estático) | `ApiResponse.ok/created`, `HolidayCalendar.empty`, `ScheduleDocument.from`, `WorkSession.pair` | varios |
+| **Factory Method (estático)** | **`Schedule.create(id, definición)`** en el **core**: decide qué subtipo crear según el tipo y valida. Otros más simples: `HolidayCalendar.empty`, `WorkSession.pair`, `ApiResponse.ok/created` | `core/.../domain/schedule/Schedule.java` |
 | Command | Los casos de uso reciben comandos (`RegisterClockEventCommand`...) y el `Router` guarda un manejador (lambda) por ruta: el invocador no cambia al añadir rutas | `port/in`, `Router` |
 | Iterator / Streams | Cálculos declarativos con `stream().filter().map()` | `AttendanceEvaluator`, servicios |
 | Observer | Los módulos web reaccionan a eventos (`addEventListener`) | `web/modulos` |
